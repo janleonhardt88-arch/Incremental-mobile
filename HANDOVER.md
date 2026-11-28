@@ -3,6 +3,23 @@
 State as of 2026-11-28. Repo `janleonhardt88-arch/Incremental-mobile`, branch `ccr-1aeaa839-dij8q4`
 (no PR opened, nothing on a default branch yet).
 
+## Update from the PC session (2026-11-28, committed locally, not pushed)
+
+The look now uses the real Shardrealms art. `node tools/import-art.cjs <path to OpenAOS>` copies it into
+`art/` (about 2.9 MB) and writes `js/art.js`; re-run it when the game art changes. This replaces what
+"The next task" and "Where the look lives" below describe.
+
+- Enemies: per faction the game's `inf1`, `inf2`, `mon` and the hero as boss, facing west, with attack and
+  death frames. Faction and unit names come from the game's English texts (`js/game.js` reads them from
+  `js/art.js`), so the invented names are gone. Team colour (green in the sheets) is recoloured per faction.
+- Player: the Heavenforge hero (`sky_hero`) in blue, facing east. This is a stand-in until the owner decides
+  who the player is. Zone 14 fights the same hero in red.
+- Battlefield: painted ground, scenery props, crystals and remains from the game (`buildScene`, `scar` in `js/ui.js`).
+- Interface: slate plaques, Pirata One font (OFL, licence in `art/font/`), faction emblems, game icons for
+  upgrades, relics and skills (`ICON` in `js/ui.js`; several are stand-ins picked by eye).
+- Still placeholder: a few toast emojis, the "More" menu glyph, the app icon.
+- Checked only in an emulated phone browser (375x812 and 360x620). `npm test` ends with "ok".
+
 ## What this is
 
 A mobile idle auto-battler set in the owner's own world, Shardrealms (German: Splitterreiche).

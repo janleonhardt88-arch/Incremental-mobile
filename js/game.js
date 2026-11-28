@@ -1,5 +1,7 @@
 // Shardwake — core game logic. DOM-free so it can be simulated in Node.
 
+import { ART } from './art.js';
+
 export const SAVE_KEY = 'shardwake-save-v2';
 export const BAG_SIZE = 20;
 export const PRESTIGE_WAVE = 30;
@@ -100,6 +102,11 @@ export const FACTIONS = [
   { id: 'forge', name: 'Heavenforge', tpl: 'human', pal: ['#8a8f98', '#a8904a', '#bfe8ff'], hp: 1.4, dmg: 1.15, interval: 1.9, trait: 'Plate · few, costly, tough',
     units: ['Oathsworn Footman', 'Storm Lancer', 'Forge Templar'], hero: 'Skylord' },
 ];
+// Names come from the Shardrealms game itself: two line units, the monster, and the hero as boss.
+for (const f of FACTIONS) {
+  const a = ART.factions[f.id];
+  f.name = a.name; f.units = a.units.slice(0, 3).map(u => u.n); f.hero = a.units[3].n;
+}
 export const CONDS = { burn: 'Burning', poison: 'Poisoned', slow: 'Slowed', weaken: 'Weakened' };
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
 const ITEM_PREFIX = ['Chipped', 'Polished', 'Resonant', 'Radiant', 'Primordial'];

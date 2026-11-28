@@ -1,7 +1,8 @@
 import {
-  Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL, SLOT_ICON,
-  FACTIONS, CONDS, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
+  Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
+  CONDS, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
+import { ART } from './art.js';
 
 const $ = q => document.querySelector(q);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -14,89 +15,70 @@ function loadSave() {
 let game = new Game(loadSave());
 const save = () => { try { localStorage.setItem(SAVE_KEY, game.serialize()); } catch { /* storage unavailable */ } };
 
-// ---------- sprites ----------
+// ---------- sprites (real Shardrealms art, imported by tools/import-art.cjs) ----------
 const SH = '<i class="cur"></i>', PR = '<i class="cur pr"></i>';
 const em = x => `<span class="em">${x}</span>`;
 function rng32(a) {
   return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const shade = (hex, f) => '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).toString(16).padStart(2, '0')).join('');
 
-// Pixel grid -> crisp SVG with an automatic dark outline.
-function pixelSvg(cells, w, h) {
-  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? null : cells[y * w + x]);
-  let out = '';
-  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
-    const c = at(x, y) || ((at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) && '#08080a');
-    if (c) out += `<rect x="${x}" y="${y}" width="1.04" height="1.04" fill="${c}"/>`;
-  }
-  return `<svg viewBox="-1 -1 ${w + 2} ${h + 2}" shape-rendering="crispEdges">${out}</svg>`;
-}
-
-// Left halves, mirrored. 1 body, 2 optional trim (varies per unit), 3 glowing eye, 4 dark detail.
-const TEMPLATES = {
-  human: ['00000211', '00000111', '00001111', '00001431', '00001111', '00211111', '02111111', '02112111',
-    '02101111', '02101141', '00101111', '00001111', '00001121', '00001101', '00001101', '00011101'],
-  beast: ['02000000', '02200011', '00210111', '00011111', '00111311', '01111111', '11111141', '11111414',
-    '12111111', '12011111', '02011111', '00011211', '00011011', '00011011', '00111011', '00000000'],
-  spirit: ['00000011', '00000111', '00001111', '00001311', '00011114', '00111111', '02111111', '02111111',
-    '02111111', '00111111', '00121111', '00021121', '00020121', '00000020', '00000020', '00000000'],
-  construct: ['00001111', '00001131', '00001111', '01111111', '11111111', '11211411', '11011111', '11011141',
-    '11011111', '11011111', '12001111', '02001111', '00001101', '00011101', '00011101', '00111101'],
+// Game icons standing in for upgrades, relics and skills.
+const ICON = {
+  weapon: 'w1', armor: 'a1', haste: 'spell_sky', crit: 'spell_mrk', critdmg: 'spell_eis', greed: 'harv',
+  might: 'w2', vitality: 'a2', fortune: 'spell_gil', insight: 'spell_geb', luck: 'spell_dor', hourglass: 'spell_kla', dreamer: 'spell_grt', reflex: 'spell_glu',
+  strike: 'spell_ech', mend: 'spell_hai', frenzy: 'spell_pak',
 };
+const ic = id => (id === 'charm' ? '<img class="pic sq" src="art/bg/crystal1.png" alt="">' : `<img class="pic" src="art/ic/${ICON[id]}.png" alt="">`);
 
-function enemySvg(e) {
-  const f = factionOf(e.wave), r = rng32(FACTIONS.indexOf(f) * 100 + e.unit * 7 + 1);
-  const [body, trim, eye] = f.pal, cells = new Array(256).fill(null);
-  TEMPLATES[f.tpl].forEach((row, y) => {
-    for (let x = 0; x < 8; x++) {
-      const ch = row[x];
-      const col = ch === '1' ? body : ch === '2' ? (r() < 0.55 ? trim : null) : ch === '3' ? eye : ch === '4' ? shade(body, 0.4) : null;
-      if (!col) continue;
-      const solid = ch === '1' || ch === '2';
-      cells[y * 16 + x] = solid ? shade(col, y < 6 ? 1.15 : 1) : col;
-      cells[y * 16 + 15 - x] = solid ? shade(col, 0.72) : col;
-    }
-  });
-  return pixelSvg(cells, 16, 16);
+// A sprite is one strip of frames; the element shows one frame and is scaled as a whole so pixels stay crisp.
+const small = matchMedia('(max-height: 640px)');
+function setSprite(box, file, a) {
+  const s = box.firstElementChild || box.appendChild(el('i', 'spr'));
+  clearInterval(s._t);
+  s._a = a;
+  s.style.cssText = `width:${a.w}px;height:${a.h}px;background-image:url(art/u/${file}.png);--k:${a.k * (small.matches ? 0.8 : 1)}`;
+  return s;
+}
+// Fetch a zone's four sprites up front, so a new enemy never appears as an empty spot while its image loads.
+const preload = fid => { for (let i = 0; i < 4; i++) new Image().src = `art/u/${fid}_${i}.png`; };
+const showFrame = (s, i) => { s.style.backgroundPositionX = `${-i * s._a.w}px`; };
+function play(s, frames, ms, hold) {
+  clearInterval(s._t);
+  let i = 0;
+  showFrame(s, frames[0]);
+  s._t = setInterval(() => {
+    if (++i < frames.length) return showFrame(s, frames[i]);
+    clearInterval(s._t);
+    if (!hold) showFrame(s, 0);
+  }, ms);
+}
+const range = (from, n) => Array.from({ length: n }, (_, i) => from + i);
+function attack(box) {
+  const s = box.firstElementChild, a = s?._a;
+  if (!a || document.hidden) return;
+  const frames = range(1 + (a.walk || 0), a.atk);
+  play(s, [...frames, frames[frames.length - 1]], 90);
 }
 
-const HERO_COLORS = { h: '#9a9ea6', d: '#17171b', v: '#7df9ff', c: '#4a2828', a: '#6e727a', g: '#8a7440', s: '#c9ced6', x: '#7df9ff', k: '#34343a' };
-const HERO_MAP = [
-  '................', '.....hhhh.......', '....hhhhhh....x.', '....hddddh...xs.', '....hhvvhh...xs.', '.....hhhh...xs..',
-  '...cchhhhcc.xs..', '..ccaaaaaaccs...', '..ccaaaaaahgs...', '.ccca.aaaa.gg...', '.cc.a.aaaa......', '.cc..akkka......',
-  '.c...aa.aa......', '.c.c.aa.aa......', '..c..aa.aa......', '....kkk.kkk.....'];
-const HERO_SVG = pixelSvg(HERO_MAP.flatMap(row => [...row].map(ch => HERO_COLORS[ch] || null)), 16, 16);
-
-// Ashen battlefield: dead trees, ruins, mud, and the only light there is.
-function sceneSvg(zone) {
-  const r = rng32(zone * 31 + 5), G = 27;
-  let o = '', cr = '';
-  const px = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
-  for (let i = 0; i < 8; i++) {
-    const x = Math.floor(r() * 92), far = i % 2 ? '#1b1b1f' : '#232327';
-    if (r() < 0.5) {
-      const h = 6 + Math.floor(r() * 9);
-      o += px(x, G - h, 1, h, far);
-      for (let b = 0; b < 3; b++) {
-        const by = G - h + 1 + Math.floor(r() * (h - 3)), dir = r() < 0.5 ? -1 : 1, len = 2 + Math.floor(r() * 3);
-        for (let k = 1; k <= len; k++) o += px(x + dir * k, by - k, 1, 1, far);
-      }
-    } else {
-      const w = 2 + Math.floor(r() * 3), h = 4 + Math.floor(r() * 8);
-      o += px(x, G - h, w, h, far) + px(x, G - h - 1, 1, 1, far);
-      if (r() < 0.5) o += px(x - 1, G - h + 2, w + 2, 1, far);
-    }
+// Ashen battlefield seen from above: real ground, dead trees, ruins, bones, and crystals as the only light.
+const FAR = ['dead1', 'dead2', 'dead3', 'ruin1', 'ruin2', 'ruin3', 'rock2', 'rock3', 'carcass', 'dead1', 'dead3'];
+const NEAR = ['bones1', 'bones2', 'stones', 'stump', 'rock1'];
+function buildScene(zone) {
+  const r = rng32(zone * 31 + 5), items = [];
+  const put = (name, x, bottom, cls = '') => items.push({ bottom, html: `<img class="${cls}" src="art/bg/${name}.png" alt="" style="left:${x}%;bottom:${bottom}%;width:${ART.props[name][0]}px">` });
+  const used = new Set();
+  for (let i = 0; i < 5; i++) {
+    let name; do name = FAR[Math.floor(r() * FAR.length)]; while (used.has(name));
+    used.add(name);
+    put(name, 4 + i * 19 + r() * 10, 60 + r() * 16);
   }
-  o += px(0, G, 96, 13, '#211e1b') + px(0, G, 96, 1, '#2f2b26');
-  for (let i = 0; i < 46; i++) o += px(Math.floor(r() * 95), G + 1 + Math.floor(r() * 12), 1 + Math.floor(r() * 3), 1, r() < 0.5 ? '#181614' : '#2b2723');
-  for (let i = 0; i < 5; i++) o += px(Math.floor(r() * 94), G + 2 + Math.floor(r() * 10), 2, 1, '#6e695c');
-  for (let i = 0; i < 3; i++) {
-    const x = 6 + Math.floor(r() * 84), h = 3 + Math.floor(r() * 4);
-    for (let k = 0; k < h; k++) cr += px(x, G - k, 1, 1, k > h - 2 ? '#eaffff' : '#5fd9e6');
-    cr += px(x + 1, G - Math.floor(h / 2), 1, Math.floor(h / 2) + 1, '#3aa9b8') + px(x - 1, G - 1, 1, 2, '#3aa9b8');
-  }
-  return `<svg viewBox="0 0 96 40" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">${o}<g class="glow">${cr}</g></svg>`;
+  // the fighters stand left and right, so loose debris and the crystals keep to the middle and the far edge
+  for (let i = 0; i < 4; i++) put(NEAR[Math.floor(r() * NEAR.length)], 38 + r() * 24, 3 + r() * 40);
+  put('crystal1', 42 + r() * 16, 28 + r() * 24, 'glow');
+  put('crystal2', 10 + r() * 80, 66 + r() * 10, 'glow');
+  items.sort((a, b) => b.bottom - a.bottom);
+  dom.bg.style.backgroundImage = `url(art/bg/ground${zone % 4}.png)`;
+  dom.bg.innerHTML = items.map(i => i.html).join('');
 }
 
 // ---------- static DOM ----------
@@ -104,11 +86,11 @@ const dom = {
   shards: $('#shards'), shardRate: $('#shardRate'), prisms: $('#prisms'), level: $('#level'), xpBar: $('#xpBar'),
   zone: $('#zoneName'), pips: $('#pips'), advance: $('#advance'), bossBar: $('#bossBar'),
   heroSprite: $('#heroSprite'), heroHp: $('#heroHp'), heroHpTxt: $('#heroHpTxt'),
-  enemyUnit: $('#enemyUnit'), enemySprite: $('#enemySprite'), enemyName: $('#enemyName'), enemyHp: $('#enemyHp'), enemyHpTxt: $('#enemyHpTxt'),
+  enemyUnit: $('#enemyUnit'), enemySprite: $('#enemySprite'), enemyName: $('#enemyName'), enemyHp: $('#enemyHp'), enemyHpTxt: $('#enemyHpTxt'), emblem: $('#emblem'),
   fx: $('#fx'), bg: $('#bg'), debris: $('#debris'), conds: $('#conds'), trait: $('#trait'), skills: $('#skills'), toasts: $('#toasts'), modal: $('#modal'), sheet: $('#modal .sheet'),
   gearBadge: $('#gearBadge'), shatterBadge: $('#shatterBadge'),
 };
-dom.heroSprite.innerHTML = HERO_SVG;
+setSprite(dom.heroSprite, 'player', ART.player);
 for (let i = 0; i < 10; i++) dom.pips.append(el('i', i === 9 ? 'boss' : ''));
 
 let shownZone = 0;
@@ -154,23 +136,23 @@ function bind() {
     switch (type) {
       case 'hit':
         if (document.hidden) break;
-        if (d.kind !== 'tap') pulse(dom.heroSprite, 'lunge');
+        if (d.kind !== 'tap') { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); }
         pulse(dom.enemySprite, 'hit');
         floatText(fmt(d.dmg) + (d.crit ? '!' : ''), d.kind === 'skill' ? 'skill' : d.crit ? 'crit' : '', 'enemy');
         break;
-      case 'heroHit': pulse(dom.heroSprite, 'hurt'); floatText('-' + fmt(d.dmg), 'hero', 'hero'); break;
+      case 'heroHit': attack(dom.enemySprite); pulse(dom.heroSprite, 'hurt'); floatText('-' + fmt(d.dmg), 'hero', 'hero'); break;
       case 'kill': floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy'); scar(); break;
-      case 'miss': if (!document.hidden) { pulse(dom.heroSprite, 'lunge'); floatText('miss', 'miss', 'enemy'); } break;
+      case 'miss': if (!document.hidden) { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); floatText('miss', 'miss', 'enemy'); } break;
       case 'spawn': drawEnemy(); break;
       case 'drop': {
         const R = RARITIES[d.rarity];
         if (activeTab !== 'gear') newItems++;
         gearDirty = true;
-        if (d.rarity >= 1) toast(`${em(SLOT_ICON[d.slot])} <span style="color:${R.color}">${d.name}</span> found`);
+        if (d.rarity >= 1) toast(`${ic(d.slot)} <span style="color:${R.color}">${d.name}</span> found`);
         break;
       }
       case 'level': toast(`${em('⬆️')} Level ${d}`); break;
-      case 'unlock': toast(`${em(d.icon)} New skill: ${d.name}`); buildSkills(); break;
+      case 'unlock': toast(`${ic(d.id)} New skill: ${d.name}`); buildSkills(); break;
       case 'prestigeReady': toast(`${PR} Shatter is now available`); break;
       case 'retreat': toast(d === 'death' ? `${em('💀')} Defeated — falling back` : `${em('⏳')} Out of time — falling back`); break;
     }
@@ -179,9 +161,10 @@ function bind() {
 
 function drawEnemy() {
   const e = game.s.enemy;
-  dom.enemySprite.innerHTML = enemySvg(e);
-  setText(dom.trait, factionOf(e.wave).trait);
-  if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); dom.bg.innerHTML = sceneSvg(shownZone); dom.debris.innerHTML = ''; }
+  const f = factionOf(e.wave);
+  setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
+  setText(dom.trait, f.trait);
+  if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(shownZone); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
   dom.enemyUnit.classList.toggle('boss', e.boss);
   pulse(dom.enemySprite, 'in');
   dom.enemySprite.classList.remove('hit');
@@ -189,12 +172,21 @@ function drawEnemy() {
 }
 
 function scar() {
-  if (document.hidden) return;
-  const d = el('i', `scar s${Math.floor(Math.random() * 3)}`);
-  d.style.left = `${50 + Math.random() * 44}%`;
-  d.style.bottom = `${4 + Math.random() * 40}px`;
-  dom.debris.append(d);
-  if (dom.debris.children.length > 16) dom.debris.firstChild.remove();
+  const live = dom.enemySprite.firstElementChild, a = live?._a;
+  if (!a || document.hidden) return;
+  const r = live.getBoundingClientRect(), box = dom.debris.getBoundingClientRect();
+  const x = r.left - box.left + r.width / 2, bottom = box.bottom - r.bottom;
+  const c = el('i', 'spr corpse');
+  c._a = a;
+  c.style.cssText = live.style.cssText + `;left:${x}px;bottom:${bottom}px`;
+  dom.debris.append(c);
+  play(c, range(1 + a.atk, a.die), 110, true);
+  setTimeout(() => c.classList.add('gone'), 700);
+  setTimeout(() => c.remove(), 1700);
+  const m = el('i', 'rem');
+  m.style.cssText = `left:${x - 32 + (Math.random() - 0.5) * 50}px;bottom:${bottom - 6 + Math.random() * 22}px;background-image:url(art/bg/remains_${ART.factions[factionOf(game.s.enemy.wave).id].remains}.png);background-position-x:${-64 * Math.floor(Math.random() * 5)}px`;
+  dom.debris.prepend(m);
+  if (dom.debris.querySelectorAll('.rem').length > 14) dom.debris.querySelector('.rem:last-of-type')?.remove();
 }
 
 // ---------- skills ----------
@@ -203,7 +195,7 @@ function buildSkills() {
   for (const sk of SKILLS) {
     const unlocked = game.skillUnlocked(sk.id);
     const b = el('button', `skill ${unlocked ? '' : 'locked'}`, unlocked
-      ? `<span class="si">${sk.icon}</span>${sk.name}<i class="cool"></i>`
+      ? `<span class="si">${ic(sk.id)}</span>${sk.name}<i class="cool"></i>`
       : `${em('🔒')} Zone ${zoneOf(sk.unlock)}`);
     b.dataset.id = sk.id;
     if (unlocked) b.onclick = () => game.cast(sk.id);
@@ -224,7 +216,7 @@ function buildUpgrades() {
   }
   tab.append(seg);
   for (const u of UPGRADES) {
-    const row = el('div', 'row', `<div class="ic">${u.icon}</div><div class="info"><div class="nm">${u.name}<small></small></div><div class="fx"></div></div>`);
+    const row = el('div', 'row', `<div class="ic">${ic(u.id)}</div><div class="info"><div class="nm">${u.name}<small></small></div><div class="fx"></div></div>`);
     const btn = el('button', 'btn');
     btn.onclick = () => { game.buyUpgrade(u.id, game.s.settings.buyAmount); };
     row.append(btn);
@@ -264,8 +256,8 @@ function renderUpgrades() {
 const statText = it => `+${pct(it.val)} ${STAT_LABEL[it.stat]}`;
 
 function itemTile(it, slotName) {
-  if (!it) return el('div', 'item empty', `${em(SLOT_ICON[slotName] || '')}${slotName ? `<em>${slotName}</em>` : ''}`);
-  const t = el('button', 'item', `${em(SLOT_ICON[it.slot])}<small>+${pct(it.val)}</small>`);
+  if (!it) return el('div', 'item empty', `${slotName ? ic(slotName) : ''}${slotName ? `<em>${slotName}</em>` : ''}`);
+  const t = el('button', 'item', `${ic(it.slot)}<small>+${pct(it.val)}</small>`);
   t.style.setProperty('--rc', RARITIES[it.rarity].color);
   return t;
 }
@@ -274,7 +266,7 @@ function showItem(it, equipped) {
   const R = RARITIES[it.rarity], cur = game.s.gear[it.slot];
   let cmp = '';
   if (!equipped && cur) cmp = `<div class="line"><span>Equipped</span><span>${cur.name}: ${statText(cur)}</span></div>`;
-  const html = `<h2 style="color:${R.color}">${em(SLOT_ICON[it.slot])} ${it.name}</h2>
+  const html = `<h2 style="color:${R.color}">${ic(it.slot)} ${it.name}</h2>
     <p>${R.name} ${it.slot} · Zone ${it.zone}</p>
     <div class="line"><span>Bonus</span><b>${statText(it)}</b></div>${cmp}`;
   if (equipped) return modal(html, [{ label: 'Close', cls: 'ghost' }]);
@@ -333,7 +325,7 @@ function buildShatter() {
     ]);
   };
   for (const r of RELICS) {
-    const row = el('div', 'row', `<div class="ic">${r.icon}</div><div class="info"><div class="nm">${r.name}<small></small></div><div class="fx"></div></div>`);
+    const row = el('div', 'row', `<div class="ic">${ic(r.id)}</div><div class="info"><div class="nm">${r.name}<small></small></div><div class="fx"></div></div>`);
     const btn = el('button', 'btn shard');
     btn.onclick = () => { if (game.buyRelic(r.id)) relicDirty = true; };
     row.append(btn);
@@ -396,7 +388,7 @@ function buildMore() {
   mk('Reset all progress', 'danger', () => modal('<h2>Reset everything?</h2><p>This permanently deletes your save, including prisms and relics.</p>', [
     { label: 'Cancel', cls: 'ghost' }, { label: 'Delete save', cls: 'danger', fn: () => restart(null) },
   ]));
-  const foot = el('p', '', 'Shardwake v0.1 · progress saves automatically on this device'); foot.style.textAlign = 'center'; tab.append(foot);
+  const foot = el('p', 'foot', '<img src="art/ui/logo.png" alt="Shardrealms"><br>Shardwake v0.1 · progress saves automatically on this device'); foot.style.textAlign = 'center'; tab.append(foot);
 }
 
 function renderMore() {
