@@ -1,6 +1,6 @@
 import {
   Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
-  CONDS, HEROES, BOONS, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
+  CONDS, HEROES, BOONS, STANCES, BOSS_MOVES, MOVE_TEXT, SETS, SLOTS, OATHS, OATH_WAVE, setCounts, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
 import { ART } from './art.js';
 
@@ -27,6 +27,7 @@ const ICON = {
   weapon: 'w1', armor: 'a1', haste: 'spell_sky', crit: 'spell_mrk', critdmg: 'spell_eis', greed: 'harv',
   might: 'w2', vitality: 'a2', fortune: 'spell_gil', insight: 'spell_geb', luck: 'spell_dor', hourglass: 'spell_kla', dreamer: 'spell_grt', reflex: 'spell_glu',
   strike: 'spell_ech', mend: 'spell_hai', frenzy: 'spell_pak',
+  brace: 'a2', harvest: 'harv', sunder: 'spell_seu', veins: 'harv',
   keen: 'w1', stout: 'a1', swift: 'spell_sky', deadly: 'spell_mrk', cruel: 'spell_eis', greedy: 'harv', wise: 'spell_geb', leech: 'spell_pak', thorns: 'spell_dor',
   execute: 'spell_ech', giant: 'w2', tapper: 'spell_glu', echo: 'spell_gil', scavenger: 'spell_grt', ward: 'a2', momentum: 'spell_nag', timekeeper: 'spell_kla', ambush: 'spell_seu',
 };
@@ -83,6 +84,65 @@ function buildScene(zone) {
   dom.bg.innerHTML = items.map(i => i.html).join('');
 }
 
+// Effects from the game: a strip of frames played once over a fighter.
+function fx(name, box, scale = 2) {
+  if (document.hidden || !game.s.settings.dmgNumbers) return;
+  const [w, h, n] = ART.fx[name], r = box.getBoundingClientRect(), o = dom.fx.getBoundingClientRect();
+  const s = el('i', 'fxs');
+  s.style.cssText = `width:${w}px;height:${h}px;left:${r.left - o.left + r.width / 2 - w / 2}px;top:${r.top - o.top + r.height * 0.6 - h / 2}px;background-image:url(art/fx/${name}.png);--k:${scale}`;
+  dom.fx.append(s);
+  let i = 0;
+  const t = setInterval(() => { if (++i >= n) { clearInterval(t); s.remove(); } else s.style.backgroundPositionX = `${-i * w}px`; }, 55);
+}
+
+// Sounds from the game. The same sound is not started twice within a moment.
+const SFX = {};
+function sfx(name, vol = 0.3) {
+  if (!game.s.settings.sound || document.hidden) return;
+  const now = performance.now(), base = SFX[name] || (SFX[name] = { a: new Audio(`art/sfx/${name}.wav`), t: 0 });
+  if (now - base.t < 110) return;
+  base.t = now;
+  const a = base.a.cloneNode();
+  a.volume = vol;
+  a.play().catch(() => { /* no sound before the first tap */ });
+}
+
+// The hero strides on to the next enemy.
+function walk() {
+  const s = dom.heroSprite.firstElementChild, a = s?._a;
+  if (!a?.walk || document.hidden) return;
+  play(s, [...range(1, a.walk), ...range(1, a.walk)], 70);
+}
+
+// One-time hints, shown one after another above the menu.
+const TIPS = {
+  welcome: 'Your hero fights alone. Tap the enemy to strike as well, and spend shards on upgrades below.',
+  retreat: 'Beaten back. Your hero farms the wave before and tries again; buy upgrades meanwhile.',
+  drop: 'An item dropped: open Gear to equip it. Two or three items of one faction give a set bonus.',
+  stance: 'Stances: Assault hits harder but takes more, Guard is the opposite, Plunder brings more loot. Switch below the battlefield.',
+  boon: 'A faction hero fell. Choose one of three boons; it lasts until you shatter the world.',
+  windup: 'Faction heroes wind up a special move. Shard Strike during the wind-up breaks it; Guard softens the blow.',
+  elite: 'A veteran: tougher, with a rule of its own, and four times the spoils.',
+  heroMet: 'A beaten faction hero can be recruited with prisms in the Hero tab. Each one fights by a different rule.',
+  prestige: 'You can shatter the world: start over with prisms for permanent relics, and choose who leads the next run.',
+  field: 'Harvesters work the crystal field even while the game is closed. Collect it at the top of Upgrades before it is full.',
+  travel: 'Tap the zone name to return to an earlier zone. The chip beside it can hold a zone, to farm one faction.',
+  skills: 'You now know more skills than you can carry. Choose your three in the Hero tab.',
+  oaths: 'Oaths can now be sworn when you shatter: handicaps for one run that pay more prisms.',
+};
+const tipQueue = [];
+function tip(id) {
+  if (game.s.tips[id]) return;
+  game.s.tips[id] = 1;
+  tipQueue.push(id);
+  showTip();
+}
+function showTip() {
+  if (!dom.tip.classList.contains('hidden') || !tipQueue.length) return;
+  dom.tipTxt.textContent = TIPS[tipQueue.shift()];
+  dom.tip.classList.remove('hidden');
+}
+
 // ---------- static DOM ----------
 const dom = {
   shards: $('#shards'), shardRate: $('#shardRate'), prisms: $('#prisms'), level: $('#level'), xpBar: $('#xpBar'),
@@ -91,6 +151,7 @@ const dom = {
   enemyUnit: $('#enemyUnit'), enemySprite: $('#enemySprite'), enemyName: $('#enemyName'), enemyHp: $('#enemyHp'), enemyHpTxt: $('#enemyHpTxt'), emblem: $('#emblem'),
   fx: $('#fx'), bg: $('#bg'), debris: $('#debris'), conds: $('#conds'), trait: $('#trait'), skills: $('#skills'), toasts: $('#toasts'), modal: $('#modal'), sheet: $('#modal .sheet'),
   gearBadge: $('#gearBadge'), shatterBadge: $('#shatterBadge'), heroBadge: $('#heroBadge'), boonBtn: $('#boonBtn'), navHero: $('#navHero'),
+  stances: $('#stances'), tip: $('#tip'), tipTxt: $('#tipTxt'), tipBtn: $('#tipBtn'),
 };
 const emb = id => `<img class="emblem" src="art/em/${id}.png" alt="">`;
 function drawHero() {
@@ -144,29 +205,35 @@ function bind() {
         if (document.hidden) break;
         if (d.kind !== 'tap') { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); }
         pulse(dom.enemySprite, 'hit');
+        if (d.kind === 'skill') { fx(`burst_${game.s.hero}`, dom.enemySprite, 3); sfx('w_zap1', 0.4); }
+        else { fx('slash', dom.enemySprite, d.crit ? 4 : 3); sfx(d.crit ? 'w_smash1' : `w_blade${1 + Math.floor(Math.random() * 3)}`, d.crit ? 0.35 : 0.2); }
         floatText(fmt(d.dmg) + (d.crit ? '!' : ''), d.kind === 'skill' ? 'skill' : d.crit ? 'crit' : '', 'enemy');
         break;
-      case 'heroHit': attack(dom.enemySprite); pulse(dom.heroSprite, 'hurt'); floatText('-' + fmt(d.dmg), 'hero', 'hero'); break;
-      case 'kill': floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy'); scar(); break;
+      case 'heroHit': sfx('w_maul1', 0.2); attack(dom.enemySprite); pulse(dom.heroSprite, 'hurt'); floatText('-' + fmt(d.dmg), 'hero', 'hero'); break;
+      case 'kill': floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy'); scar(); sfx('u_cashup', 0.3); if (d.boss) { fx('boom', dom.enemySprite, 2); sfx('hr_fallfoe', 0.5); sfx('h_boom1', 0.4); } break;
       case 'miss': if (!document.hidden) { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); floatText('miss', 'miss', 'enemy'); } break;
-      case 'spawn': drawEnemy(); break;
+      case 'spawn': drawEnemy(); if (game.s.enemy.elite && !game.s.enemy.boss) tip('elite'); break;
+      case 'windup': sfx('u_spellready', 0.4); toast(`${d.name}: ${MOVE_TEXT[d.type]}`); tip('windup'); break;
+      case 'interrupt': floatText('Broken!', 'skill', 'enemy'); break;
+      case 'bossMove': floatText(d.name, 'hero', 'hero'); if (d.type === 'heavy') sfx('h_boom1', 0.5); break;
       case 'block': floatText('blocked', 'miss', 'hero'); break;
       case 'revive': toast(`${emb(game.s.hero)} Risen again`); break;
-      case 'heroMet': toast(`${emb(FACTIONS.find(f => f.name === d.faction).id)} ${d.name} can now be recruited`); break;
+      case 'heroMet': tip('heroMet'); toast(`${emb(FACTIONS.find(f => f.name === d.faction).id)} ${d.name} can now be recruited`); break;
       case 'mastery': toast(`${emb(d.faction.id)} ${d.faction.name}: mastery ${d.tier}`); break;
       case 'trophy': toast(`${PR} Trophy: ${d.name} · +${d.prisms}`); break;
-      case 'boon': toast('A boon awaits your choice'); break;
+      case 'boon': toast('A boon awaits your choice'); sfx('hr_upgrade', 0.4); tip('boon'); break;
       case 'drop': {
         const R = RARITIES[d.rarity];
         if (activeTab !== 'gear') newItems++;
         gearDirty = true;
+        tip('drop');
         if (d.rarity >= 1) toast(`${ic(d.slot)} <span style="color:${R.color}">${d.name}</span> found`);
         break;
       }
-      case 'level': toast(`${em('⬆️')} Level ${d}`); break;
+      case 'level': toast(`Level ${d}`); fx('levelup', dom.heroSprite, 3); sfx('u_levelup', 0.35); break;
       case 'unlock': toast(`${ic(d.id)} New skill: ${d.name}`); buildSkills(); break;
-      case 'prestigeReady': toast(`${PR} Shatter is now available`); break;
-      case 'retreat': toast(d === 'death' ? `${em('💀')} Defeated — falling back` : `${em('⏳')} Out of time — falling back`); break;
+      case 'prestigeReady': toast(`${PR} Shatter is now available`); tip('prestige'); break;
+      case 'retreat': toast(d === 'death' ? 'Defeated — falling back' : 'Out of time — falling back'); sfx('hr_defeat', 0.4); tip('retreat'); break;
     }
   };
 }
@@ -175,7 +242,7 @@ function drawEnemy() {
   const e = game.s.enemy;
   const f = factionOf(e.wave);
   setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
-  setText(dom.trait, e.elite ? AFFIXES[e.elite] : f.trait);
+  walk();
   dom.enemyUnit.classList.toggle('elite', !!e.elite);
   if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(shownZone); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
   dom.enemyUnit.classList.toggle('boss', e.boss);
@@ -203,13 +270,23 @@ function scar() {
 }
 
 // ---------- skills ----------
+function buildStances() {
+  dom.stances.innerHTML = '';
+  for (const [id, d] of Object.entries(STANCES)) {
+    const b = el('button', '', d.name);
+    b.dataset.id = id; b.title = d.desc;
+    b.onclick = () => { if (game.setStance(id)) { toast(`${d.name}: ${d.desc}`); sfx('u_click', 0.5); } };
+    dom.stances.append(b);
+  }
+}
+
 function buildSkills() {
   dom.skills.innerHTML = '';
-  for (const sk of SKILLS) {
-    const unlocked = game.skillUnlocked(sk.id);
+  for (const id of game.s.loadout) {
+    const sk = SKILLS.find(k => k.id === id), unlocked = game.skillUnlocked(id);
     const b = el('button', `skill ${unlocked ? '' : 'locked'}`, unlocked
       ? `<span class="si">${ic(sk.id)}</span>${sk.name}<i class="cool"></i>`
-      : `${em('🔒')} Zone ${zoneOf(sk.unlock)}`);
+      : `Zone ${zoneOf(sk.unlock)}`);
     b.dataset.id = sk.id;
     if (unlocked) b.onclick = () => game.cast(sk.id);
     dom.skills.append(b);
@@ -228,6 +305,12 @@ function buildUpgrades() {
     seg.append(b);
   }
   tab.append(seg);
+  const field = el('div', 'row field', `<div class="ic">${ic('greed')}</div><div class="info"><div class="nm">Crystal field</div><div class="bar"><i></i></div><div class="fx"></div></div>`);
+  const fbtn = el('button', 'btn shard', 'Collect');
+  fbtn.onclick = () => { const got = game.collectField(); if (got > 0) { toast(`${SH} +${fmt(got)} from the crystal field`); sfx('u_cashup', 0.5); } };
+  field.append(fbtn);
+  tab.append(field);
+  upRows.field = { bar: field.querySelector('.bar i'), fx: field.querySelector('.fx'), btn: fbtn };
   for (const u of UPGRADES) {
     const row = el('div', 'row', `<div class="ic">${ic(u.id)}</div><div class="info"><div class="nm">${u.name}<small></small></div><div class="fx"></div></div>`);
     const btn = el('button', 'btn');
@@ -252,6 +335,11 @@ function bulk(def, L, shards, amount) {
 
 function renderUpgrades() {
   const s = game.s;
+  const st = game.st, F = upRows.field, full = st.fieldCap > 0 ? s.field / st.fieldCap : 0;
+  F.bar.style.width = `${Math.min(100, full * 100)}%`;
+  setText(F.fx, st.fieldRate > 0 ? `${fmt(s.field)} / ${fmt(st.fieldCap)} · ${fmt(st.fieldRate)}/s${full >= 1 ? ' · full' : ''}` : 'Buy Harvesters to work the field, also while you are away');
+  F.btn.disabled = s.field < 1;
+
   for (const u of UPGRADES) {
     const r = upRows[u.id], L = s.upgrades[u.id], maxed = L >= u.max;
     const { n, cost } = maxed ? { n: 0, cost: 0 } : bulk(u, L, s.shards, s.settings.buyAmount);
@@ -271,9 +359,15 @@ const statText = it => `+${pc(it.val)} ${STAT_LABEL[it.stat]}` + (it.stat2 ? `<b
 
 function itemTile(it, slotName) {
   if (!it) return el('div', 'item empty', `${slotName ? ic(slotName) : ''}${slotName ? `<em>${slotName}</em>` : ''}`);
-  const t = el('button', 'item', `${ic(it.slot)}<small>+${pct(it.val)}</small>`);
+  const t = el('button', 'item', `${ic(it.slot)}<small>+${pct(it.val)}</small>${it.set ? `<img class="emblem mini" src="art/em/${it.set}.png" alt="">` : ''}`);
   t.style.setProperty('--rc', RARITIES[it.rarity].color);
   return t;
+}
+
+function setInfo(it) {
+  if (!it.set) return '';
+  const n = setCounts(game.s.gear)[it.set] || 0, S = SETS[it.set], f = FACTIONS.find(x => x.id === it.set);
+  return `<div class="line"><span>${emb(it.set)} ${f.name} set</span><span>${n}/3 worn</span></div><p class="setp">2 pieces: ${S.txt[0]}<br>3 pieces: ${S.txt[1]}</p>`;
 }
 
 function showItem(it, equipped) {
@@ -282,7 +376,7 @@ function showItem(it, equipped) {
   if (!equipped && cur) cmp = `<div class="line"><span>Equipped</span><span>${cur.name}<br>${statText(cur)}</span></div>`;
   const html = `<h2 style="color:${R.color}">${ic(it.slot)} ${it.name}</h2>
     <p>${R.name} ${it.slot} · Zone ${it.zone}</p>
-    <div class="line"><span>Bonus</span><b>${statText(it)}</b></div>${cmp}`;
+    <div class="line"><span>Bonus</span><b>${statText(it)}</b></div>${cmp}${setInfo(it)}`;
   if (equipped) return modal(html, [{ label: 'Close', cls: 'ghost' }]);
   modal(html, [
     { label: `Salvage<small>+${fmt(it.sell * game.st.shardMult)} ${SH}</small>`, cls: 'ghost', fn: () => { game.salvage(it.id); gearDirty = true; } },
@@ -302,6 +396,10 @@ function renderGear() {
     slots.append(tile);
   }
   tab.append(slots);
+  for (const [id, n] of Object.entries(setCounts(s.gear))) {
+    if (n < 2) continue;
+    tab.append(el('div', 'setline', `${emb(id)}<span>${FACTIONS.find(x => x.id === id).name} ${n}/3: <b>${SETS[id].txt.slice(0, n - 1).join(' · ')}</b></span>`));
+  }
   tab.append(el('h3', '', `Bag ${s.bag.length}/${BAG_SIZE}`));
   const tools = el('div', 'gear-tools', '<span>Auto-salvage</span>');
   const sel = el('select');
@@ -332,11 +430,12 @@ function buildShatter() {
     <p>Shattering resets shards, level, upgrades, boons and your bag. Prisms, relics, equipped gear, heroes and renown stay with you, and you may send another hero.</p><h3>Relics</h3>`;
   sh.gain = $('#shGain'); sh.info = $('#shInfo'); sh.btn = $('#shBtn'); sh.rows = {};
   sh.btn.onclick = () => {
-    const gain = prismsFor(game.s.stats.runMaxWave);
+    const gain = game.prismGain();
     let next = game.s.hero;
-    modal(`<h2>Shatter the world?</h2><p>You restart from Zone 1 and gain <b style="color:var(--prism)">${gain} ${PR}</b>. Equipped gear, relics, heroes and renown are kept; boons are lost.</p><h3>Who leads the next run?</h3><div class="pick" id="heroPick"></div><p id="heroPickTxt"></p>`, [
+    const sworn = new Set();
+    modal(`<h2>Shatter the world?</h2><p>You restart from Zone 1 and gain <b style="color:var(--prism)">${gain} ${PR}</b>. Equipped gear, relics, heroes and renown are kept; boons are lost.</p><h3>Who leads the next run?</h3><div class="pick" id="heroPick"></div><p id="heroPickTxt"></p><div id="oathPick"></div>`, [
       { label: 'Not yet', cls: 'ghost' },
-      { label: 'Shatter', cls: 'shard', fn: () => { const g = game.prestige(next); gearDirty = relicDirty = true; drawHero(); buildSkills(); save(); toast(`${PR} +${g} prisms`); } },
+      { label: 'Shatter', cls: 'shard', fn: () => { const g = game.prestige(next, [...sworn]); gearDirty = relicDirty = true; drawHero(); buildSkills(); save(); toast(`${PR} +${g} prisms`); } },
     ]);
     const paint = () => {
       $('#heroPick').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === next));
@@ -344,6 +443,16 @@ function buildShatter() {
     };
     for (const id of game.s.heroes) { const b = el('button', '', emb(id)); b.dataset.id = id; b.onclick = () => { next = id; paint(); }; $('#heroPick').append(b); }
     paint();
+    if (game.s.stats.maxWave >= OATH_WAVE) {
+      const box = $('#oathPick');
+      box.innerHTML = '<h3>Oaths for the next run</h3>';
+      for (const o of OATHS) {
+        const b = el('button', 'oath', `<b>${o.name}</b><span>${o.desc}</span><em>+${Math.round(o.bonus * 100)}% ${PR}</em>`);
+        b.onclick = () => { sworn.has(o.id) ? sworn.delete(o.id) : sworn.add(o.id); b.classList.toggle('on', sworn.has(o.id)); };
+        box.append(b);
+      }
+    }
+
   };
   for (const r of RELICS) {
     const row = el('div', 'row', `<div class="ic">${ic(r.id)}</div><div class="info"><div class="nm">${r.name}<small></small></div><div class="fx"></div></div>`);
@@ -356,9 +465,9 @@ function buildShatter() {
 }
 
 function renderShatter() {
-  const s = game.s, gain = prismsFor(s.stats.runMaxWave);
+  const s = game.s, gain = game.prismGain();
   setText(sh.gain, String(gain));
-  setText(sh.info, gain ? `Furthest this run: Zone ${zoneOf(s.stats.runMaxWave)}, wave ${s.stats.runMaxWave}` : `Reach wave ${PRESTIGE_WAVE} to shatter (now ${s.stats.runMaxWave})`);
+  setText(sh.info, gain ? `Furthest this run: Zone ${zoneOf(s.stats.runMaxWave)}, wave ${s.stats.runMaxWave}${s.oaths.length ? ` · ${s.oaths.length} oath${s.oaths.length > 1 ? 's' : ''} sworn` : ''}` : `Reach wave ${PRESTIGE_WAVE} to shatter (now ${s.stats.runMaxWave})`);
   sh.btn.disabled = !gain;
   for (const r of RELICS) {
     const row = sh.rows[r.id], L = s.relics[r.id], maxed = L >= r.max, c = relicCost(r, L);
@@ -387,7 +496,7 @@ function chooseBoon() {
 let heroKey = '';
 function renderHero() {
   const s = game.s, cost = recruitCost(s);
-  const key = JSON.stringify([s.hero, s.heroes, s.met, s.boons, s.pendingBoons, s.prisms >= cost, s.best, s.trophies, FACTIONS.map(f => masteryTier(s.fkills[f.id] || 0)), Math.floor(s.stats.playTime / 5)]);
+  const key = JSON.stringify([s.loadout, zoneOf(s.stats.maxWave), s.hero, s.heroes, s.met, s.boons, s.pendingBoons, s.prisms >= cost, s.best, s.trophies, FACTIONS.map(f => masteryTier(s.fkills[f.id] || 0)), Math.floor(s.stats.playTime / 5)]);
   if (key === heroKey) return;
   heroKey = key;
   const tab = $('#tab-hero'), h = HEROES[s.hero], top = $('#panel').scrollTop;
@@ -399,6 +508,23 @@ function renderHero() {
   if (s.pendingBoons) { const b = el('button', 'btn shard wide', 'Choose a boon'); b.onclick = chooseBoon; b.style.marginBottom = '7px'; tab.append(b); }
   for (const b of mine) tab.append(el('div', 'row', `<div class="ic">${ic(b.id)}</div><div class="info"><div class="nm">${b.name}<small>×${s.boons[b.id]}</small></div><div class="fx">${b.desc}</div></div>`));
   if (!mine.length && !s.pendingBoons) tab.append(el('p', '', 'Each faction hero you defeat for the first time in a run lets you choose one of three boons.'));
+
+  tab.append(el('h3', '', `Skills ${SLOTS} carried`));
+  for (const sk of SKILLS) {
+    const carried = s.loadout.includes(sk.id), known = game.skillUnlocked(sk.id);
+    const row = el('div', `row ${known ? '' : 'dimmed'}`, `<div class="ic">${ic(sk.id)}</div><div class="info"><div class="nm">${sk.name}<small>${Math.round(sk.cd * game.st.cdr)}s</small></div><div class="fx">${sk.desc}</div></div>`);
+    if (carried) row.append(el('span', 'tag', 'Carried'));
+    else if (!known) row.append(el('span', 'tag', `Zone ${zoneOf(sk.unlock)}`));
+    else {
+      const b = el('button', 'btn', 'Carry');
+      b.onclick = () => modal(`<h2>${sk.name}</h2><p>Which skill does it replace?</p>`, [
+        ...s.loadout.map((old, slot) => ({ label: SKILLS.find(k => k.id === old).name, fn: () => { game.setLoadout(slot, sk.id); buildSkills(); heroKey = ''; } })),
+        { label: 'Cancel', cls: 'ghost' },
+      ]);
+      row.append(b);
+    }
+    tab.append(row);
+  }
 
   tab.append(el('h3', '', `Heroes ${s.heroes.length}/${FACTIONS.length}`));
   tab.append(el('p', '', 'Defeat a faction hero, then win them over with prisms. You choose who leads when you shatter the world.'));
@@ -431,7 +557,7 @@ function buildMore() {
   tab.innerHTML = `<h3>Hero</h3><div class="stats" id="heroStats"></div>
     <h3>Journey</h3><div class="stats" id="runStats"></div><h3>Settings</h3>`;
   more.hero = $('#heroStats'); more.run = $('#runStats');
-  const toggles = [['autoRetry', 'Retry bosses automatically', 'After falling back, push forward again after 20s'], ['dmgNumbers', 'Damage numbers', 'Floating combat text']];
+  const toggles = [['autoRetry', 'Retry bosses automatically', 'After falling back, push forward again after 20s'], ['dmgNumbers', 'Damage numbers', 'Floating combat text'], ['sound', 'Sound', 'Weapon hits and signals']];
   for (const [key, name, desc] of toggles) {
     const row = el('div', 'row toggle', `<div class="info"><div class="nm">${name}</div><div class="fx">${desc}</div></div>`);
     const b = el('button', 'chip');
@@ -487,9 +613,19 @@ function render() {
   setText(dom.zone, `${zoneOf(s.wave)} · ${zoneName(s.wave)}`);
   const pos = (s.wave - 1) % 10;
   [...dom.pips.children].forEach((p, i) => { p.classList.toggle('done', i < pos); p.classList.toggle('cur', i === pos); });
-  const adv = s.autoAdvance ? '▶ Advancing' : s.retryT > 0 && s.settings.autoRetry ? `⏸ Farming · ${Math.ceil(s.retryT)}s` : '⏸ Farming';
+  const adv = s.autoAdvance && s.loop ? '↻ Holding zone' : s.autoAdvance ? '▶ Advancing' : s.retryT > 0 && s.settings.autoRetry ? `⏸ Farming · ${Math.ceil(s.retryT)}s` : '⏸ Farming';
   setText(dom.advance, adv);
   dom.advance.className = `chip ${s.autoAdvance ? 'on' : 'off'}`;
+  const wind = e.boss && e.wind > 0, mv = e.boss ? BOSS_MOVES[factionOf(e.wave).id] : null;
+  setText(dom.trait, wind ? `${mv.name} · ${e.wind.toFixed(1)}s` : e.boss ? `Move: ${mv.name}` : e.elite ? AFFIXES[e.elite] : factionOf(e.wave).trait);
+  dom.enemyUnit.classList.toggle('windup', wind);
+  for (const b of dom.stances.children) { b.classList.toggle('on', b.dataset.id === s.stance); b.disabled = s.stanceT > 0 || b.dataset.id === s.stance; }
+  if (s.wave >= 6) tip('stance');
+  if (s.upgrades.greed > 0) tip('field');
+  if (s.stats.runMaxWave > 20) tip('travel');
+  if (s.stats.maxWave >= 41) tip('skills');
+  if (s.stats.maxWave >= OATH_WAVE) tip('oaths');
+
 
   dom.bossBar.classList.toggle('hidden', !e.boss);
   if (e.boss) { dom.bossBar.firstElementChild.style.width = `${(s.bossT / st.bossTime) * 100}%`; setText(dom.bossBar.lastElementChild, `${Math.max(0, s.bossT).toFixed(1)}s`); }
@@ -505,7 +641,7 @@ function render() {
     if (!cool) continue;
     const sk = SKILLS.find(k => k.id === b.dataset.id), left = s.cd[sk.id];
     cool.style.transform = `scaleY(${Math.min(1, left / (sk.cd * st.cdr))})`;
-    b.classList.toggle('ready', left <= 0);
+    b.classList.toggle('ready', left <= 0 && !s.oaths.includes('silence'));
   }
 
   if (activeTab === 'upgrades') renderUpgrades();
@@ -535,13 +671,25 @@ document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click'
 }));
 dom.advance.onclick = () => game.toggleAdvance();
 dom.boonBtn.onclick = chooseBoon;
+dom.tipBtn.onclick = () => { dom.tip.classList.add('hidden'); showTip(); };
+dom.zone.onclick = () => {
+  const s = game.s, max = zoneOf(s.stats.runMaxWave);
+  modal('<h2>Travel</h2><p>Return to any zone reached in this run. Hold a zone with the chip beside its name to farm that faction for mastery and its set.</p>', [{ label: 'Close', cls: 'ghost' }]);
+  for (let z = max; z >= 1; z--) {
+    const f = factionOf(z * 10), t = masteryTier(s.fkills[f.id] || 0);
+    const row = el('button', 'row boon', `${emb(f.id)}<div class="info"><div class="nm">${z} · ${zoneName(z * 10)}</div><div class="fx">Mastery ${t} · set: ${SETS[f.id].txt[0]}</div></div>`);
+    row.onclick = () => { game.travel(z); closeModal(); };
+    dom.sheet.insertBefore(row, dom.sheet.lastElementChild);
+  }
+};
+
 dom.enemyUnit.addEventListener('pointerdown', () => game.tap());
 
 // ---------- lifecycle ----------
 function buildAll() {
   shownZone = 0;
   heroKey = '';
-  bind(); drawHero(); buildSkills(); buildUpgrades(); buildShatter(); buildMore(); drawEnemy();
+  bind(); drawHero(); buildStances(); buildSkills(); buildUpgrades(); buildShatter(); buildMore(); drawEnemy();
   gearDirty = relicDirty = true; newItems = 0;
 }
 
@@ -552,12 +700,13 @@ function restart(data) {
 
 function offline(seconds) {
   const r = game.applyOffline(seconds);
-  if (r.shards <= 0 && !r.levels) return;
-  modal(`<h2>${em('🌙')} Welcome back</h2><p>You were away for ${fmtTime(r.seconds)}${r.capped ? ` (gains cap at ${fmtTime(r.counted)})` : ''}. Your hero kept fighting at ${pct(game.st.offline)} efficiency.</p>
-    <div class="line"><span>Shards</span><b>+${fmt(r.shards)} ${SH}</b></div>${r.levels ? `<div class="line"><span>Levels</span><b>+${r.levels}</b></div>` : ''}`, [{ label: 'Collect' }]);
+  if (r.shards <= 0 && !r.levels && !(r.field > 0)) return;
+  modal(`<h2>Welcome back</h2><p>You were away for ${fmtTime(r.seconds)}${r.capped ? ` (gains cap at ${fmtTime(r.counted)})` : ''}. Your hero kept fighting at ${pct(game.st.offline)} efficiency.</p>
+    <div class="line"><span>Shards</span><b>+${fmt(r.shards)} ${SH}</b></div>${r.field > 0 ? `<div class="line"><span>Crystal field</span><b>+${fmt(r.field)} ${SH} to collect</b></div>` : ''}${r.levels ? `<div class="line"><span>Levels</span><b>+${r.levels}</b></div>` : ''}`, [{ label: 'Collect' }]);
 }
 
 buildAll();
+tip('welcome');
 const away = (Date.now() - game.s.lastSeen) / 1000;
 if (away > 60) offline(away);
 

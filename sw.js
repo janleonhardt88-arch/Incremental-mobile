@@ -1,6 +1,7 @@
 // Network-first so updates arrive immediately; cache is the offline fallback.
-const CACHE = 'shardwake-v4';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/game.js', 'js/ui.js', 'js/art.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'shardwake-v5';
+importScripts('art-files.js'); // the list of everything under art/
+const FILES = ['./', 'index.html', 'css/style.css', 'js/game.js', 'js/ui.js', 'js/art.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', ...self.ART_FILES];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Shardwake">
 <title>Shardwake</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -48,6 +48,7 @@
         <div class="bar ehp"><i id="enemyHp"></i><span id="enemyHpTxt"></span></div>
       </div>
     </div>
+    <div id="stances"></div>
     <button id="boonBtn" class="btn shard wide hidden"></button>
     <div id="skills"></div>
   </section>
@@ -68,6 +69,7 @@
     <button data-tab="more"><span>☰</span>More</button>
   </nav>
 
+  <div id="tip" class="hidden"><p id="tipTxt"></p><button id="tipBtn" class="btn ghost">Got it</button></div>
   <div id="toasts"></div>
   <div id="modal" class="hidden"><div class="sheet"></div></div>
 </div>

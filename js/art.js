@@ -699,5 +699,97 @@ export const ART = {
    "atk": 2,
    "k": 1
   }
+ },
+ "fx": {
+  "slash": [
+   30,
+   24,
+   5
+  ],
+  "boom": [
+   80,
+   80,
+   8
+  ],
+  "levelup": [
+   28,
+   28,
+   6
+  ],
+  "puff": [
+   20,
+   20,
+   5
+  ],
+  "burst_grotto": [
+   48,
+   48,
+   6
+  ],
+  "burst_gnaw": [
+   48,
+   48,
+   6
+  ],
+  "burst_iron": [
+   48,
+   48,
+   6
+  ],
+  "burst_marrow": [
+   48,
+   48,
+   6
+  ],
+  "burst_wail": [
+   48,
+   48,
+   6
+  ],
+  "burst_grove": [
+   48,
+   48,
+   6
+  ],
+  "burst_march": [
+   48,
+   48,
+   6
+  ],
+  "burst_blight": [
+   48,
+   48,
+   6
+  ],
+  "burst_ember": [
+   48,
+   48,
+   6
+  ],
+  "burst_sun": [
+   48,
+   48,
+   6
+  ],
+  "burst_thorn": [
+   48,
+   48,
+   6
+  ],
+  "burst_sky": [
+   48,
+   48,
+   6
+  ],
+  "burst_pact": [
+   48,
+   48,
+   6
+  ],
+  "burst_forge": [
+   48,
+   48,
+   6
+  ]
  }
 };

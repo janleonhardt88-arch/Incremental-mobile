@@ -41,6 +41,30 @@ Added because the loop was one line without decisions (always buy the cheapest u
 - Not done: the four sides, buildings, harvesters as their own system. Hero rules are balanced by simulation
   only, nobody has played them by hand for long.
 
+## Second depth pass and phone polish (PC session, 2026-11-28, evening)
+
+The owner asked twice for real depth and then for "everything" on the list of improvements. Added:
+
+- Stances (`STANCES`): Assault, Guard, Plunder, switched in battle (4s between changes).
+- Faction hero moves (`BOSS_MOVES`): every faction hero winds up a signature move every 7s (2.5s warning in red).
+  Shard Strike during the wind-up breaks it. Faction heroes now have 10x health and 1.4x damage so fights last.
+- Six skills for three slots (`SKILLS`, `SLOTS`, loadout in the Hero tab): Brace, Shard Call, Sunder are new.
+- Sets (`SETS`): every item carries the faction it dropped from; 2 and 3 pieces of one faction give a bonus.
+- Zone travel (tap the zone name) and holding a zone (the chip cycles advancing / holding zone / farming wave).
+- Crystal field: the Harvesters upgrade also fills a field that keeps filling while the game is closed (1h, relic
+  Deep Veins up to 6h) and is collected by hand.
+- Oaths (`OATHS`): from wave 61 ever reached, handicaps can be sworn at a shatter for more prisms.
+- One-time hints (`TIPS` in `js/ui.js`), singular enemy names, no emojis left in messages.
+- Sound (14 files in `art/sfx`, from the game's audio folder: weapon hits come from its three CC0 packs, the
+  interface sounds are synthesised by the game's own scripts; no voice or death recordings were taken) with a
+  setting to switch it off, effects from the game (`art/fx`), the hero walks on between enemies.
+- App icon: a shard crystal (the mod's own icon is still the engine default). The service worker now stores
+  all art at install (`art-files.js`, written by the import script), so new zones work offline.
+- `npm test` also checks sets, travel, holding a zone, the crystal field, oaths and that hero moves happen.
+
+Open: none of this was played by hand for long, and not on a real phone. Names of stances, moves, sets, oaths
+and skills are invented in English and unreviewed. The four sides and buildings are still not built.
+
 ## What this is
 
 A mobile idle auto-battler set in the owner's own world, Shardrealms (German: Splitterreiche).
