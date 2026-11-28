@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0a16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shardwake">
+<title>Shardwake</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="res"><span class="ico">🪙</span><b id="gold">0</b><small id="goldRate"></small></div>
+    <div class="res shard"><span class="ico">💠</span><b id="shards">0</b></div>
+    <div class="lvl">
+      <span>Lv <b id="level">1</b></span>
+      <div class="bar xp"><i id="xpBar"></i></div>
+    </div>
+  </header>
+
+  <section id="battle">
+    <div class="zone-row">
+      <div>
+        <div id="zoneName" class="zone-name"></div>
+        <div id="pips" class="pips"></div>
+      </div>
+      <button id="advance" class="chip"></button>
+    </div>
+    <div id="bossBar" class="bar boss hidden"><i></i><span></span></div>
+    <div id="scene">
+      <div id="fx"></div>
+      <div class="unit hero">
+        <div id="heroSprite" class="sprite"></div>
+        <div class="bar hp"><i id="heroHp"></i><span id="heroHpTxt"></span></div>
+      </div>
+      <div class="unit enemy" id="enemyUnit">
+        <div id="enemyName" class="ename"></div>
+        <div id="enemySprite" class="sprite"></div>
+        <div class="bar ehp"><i id="enemyHp"></i><span id="enemyHpTxt"></span></div>
+      </div>
+    </div>
+    <div id="skills"></div>
+  </section>
+
+  <main id="panel">
+    <section id="tab-upgrades" class="tab active"></section>
+    <section id="tab-gear" class="tab"></section>
+    <section id="tab-shatter" class="tab"></section>
+    <section id="tab-more" class="tab"></section>
+  </main>
+
+  <nav id="nav">
+    <button data-tab="upgrades" class="active"><span>⚒️</span>Upgrades</button>
+    <button data-tab="gear"><span>🎒</span>Gear<em id="gearBadge" class="badge hidden"></em></button>
+    <button data-tab="shatter"><span>💠</span>Shatter<em id="shatterBadge" class="badge hidden">!</em></button>
+    <button data-tab="more"><span>☰</span>More</button>
+  </nav>
+
+  <div id="toasts"></div>
+  <div id="modal" class="hidden"><div class="sheet"></div></div>
+</div>
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>
