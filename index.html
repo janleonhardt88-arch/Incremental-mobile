@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0b0a16">
+<meta name="theme-color" content="#0e0e10">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,8 +17,8 @@
 <body>
 <div id="app">
   <header id="hud">
-    <div class="res"><span class="ico">🪙</span><b id="gold">0</b><small id="goldRate"></small></div>
-    <div class="res shard"><span class="ico">💠</span><b id="shards">0</b></div>
+    <div class="res"><i class="cur"></i><b id="shards">0</b><small id="shardRate"></small></div>
+    <div class="res prism"><i class="cur pr"></i><b id="prisms">0</b></div>
     <div class="lvl">
       <span>Lv <b id="level">1</b></span>
       <div class="bar xp"><i id="xpBar"></i></div>
@@ -35,13 +35,14 @@
     </div>
     <div id="bossBar" class="bar boss hidden"><i></i><span></span></div>
     <div id="scene">
-      <div id="fx"></div>
+      <div id="bg"></div><div id="debris"></div><div id="fx"></div>
       <div class="unit hero">
+        <div id="conds" class="ename conds"></div><div class="trait">&nbsp;</div>
         <div id="heroSprite" class="sprite"></div>
         <div class="bar hp"><i id="heroHp"></i><span id="heroHpTxt"></span></div>
       </div>
       <div class="unit enemy" id="enemyUnit">
-        <div id="enemyName" class="ename"></div>
+        <div id="enemyName" class="ename"></div><div id="trait" class="trait"></div>
         <div id="enemySprite" class="sprite"></div>
         <div class="bar ehp"><i id="enemyHp"></i><span id="enemyHpTxt"></span></div>
       </div>
@@ -59,7 +60,7 @@
   <nav id="nav">
     <button data-tab="upgrades" class="active"><span>⚒️</span>Upgrades</button>
     <button data-tab="gear"><span>🎒</span>Gear<em id="gearBadge" class="badge hidden"></em></button>
-    <button data-tab="shatter"><span>💠</span>Shatter<em id="shatterBadge" class="badge hidden">!</em></button>
+    <button data-tab="shatter"><span class="keep"><i class="cur pr"></i></span>Shatter<em id="shatterBadge" class="badge hidden">!</em></button>
     <button data-tab="more"><span>☰</span>More</button>
   </nav>
 

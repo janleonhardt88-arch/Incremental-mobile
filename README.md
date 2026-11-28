@@ -1,10 +1,13 @@
 # Shardwake
 
-An idle auto-battler RPG for phones, built as a dependency-free web app (PWA).
+An idle auto-battler RPG for phones, set in the Shardrealms (Splitterreiche), built as a
+dependency-free web app (PWA).
 
-Your hero fights through zones of ten waves, each ending in a timed Warden boss. Spend gold on
-upgrades, equip dropped gear, use skills, and once you reach wave 30 *shatter* the world to restart
-with permanent relics. Progress continues (at reduced efficiency) while the game is closed.
+Your hero fights through the fourteen factions of the shattered continent. Each zone is ten waves of
+one faction and ends with its hero as a timed boss. Factions fight differently: some burn, poison,
+slow or weaken, spirits are hard to hit. Shards are the only resource; spend them on upgrades, equip
+dropped gear, use skills, and once you reach wave 30 *shatter* the world to restart with prisms for
+permanent relics. Progress continues (at reduced efficiency) while the game is closed.
 
 ## Run
 

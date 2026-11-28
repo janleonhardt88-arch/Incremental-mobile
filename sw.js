@@ -1,5 +1,5 @@
 // Network-first so updates arrive immediately; cache is the offline fallback.
-const CACHE = 'shardwake-v1';
+const CACHE = 'shardwake-v2';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/game.js', 'js/ui.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

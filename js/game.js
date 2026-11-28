@@ -1,10 +1,9 @@
 // Shardwake — core game logic. DOM-free so it can be simulated in Node.
 
-export const SAVE_KEY = 'shardwake-save-v1';
+export const SAVE_KEY = 'shardwake-save-v2';
 export const BAG_SIZE = 20;
 export const PRESTIGE_WAVE = 30;
 export const OFFLINE_CAP = 8 * 3600;
-const ENEMY_INTERVAL = 1.6;
 
 export function fmt(n) {
   if (!isFinite(n)) return '∞';
@@ -28,19 +27,19 @@ export function fmtTime(sec) {
 }
 
 export const RARITIES = [
-  { name: 'Common', color: '#9aa4b2', mult: 1, w: 60 },
-  { name: 'Uncommon', color: '#4ade80', mult: 1.5, w: 25 },
-  { name: 'Rare', color: '#60a5fa', mult: 2.2, w: 10 },
-  { name: 'Epic', color: '#c084fc', mult: 3.2, w: 4 },
-  { name: 'Legendary', color: '#fbbf24', mult: 5, w: 1 },
+  { name: 'Common', color: '#8d8a84', mult: 1, w: 60 },
+  { name: 'Uncommon', color: '#7fa672', mult: 1.5, w: 25 },
+  { name: 'Rare', color: '#6c9cc4', mult: 2.2, w: 10 },
+  { name: 'Epic', color: '#a488c8', mult: 3.2, w: 4 },
+  { name: 'Legendary', color: '#d0a94e', mult: 5, w: 1 },
 ];
 
 const tiered = (base, per, L) => (base + per * L) * 2 ** Math.floor(L / 25);
 
 export const UPGRADES = [
-  { id: 'weapon', name: 'Blade', icon: '⚔️', base: 10, growth: 1.13, max: Infinity,
+  { id: 'weapon', name: 'Weapons', icon: '⚔️', base: 10, growth: 1.13, max: Infinity,
     fx: L => `${fmt(tiered(5, 3, L))} base attack`, note: 'Doubles every 25 levels' },
-  { id: 'armor', name: 'Plate', icon: '🛡️', base: 15, growth: 1.13, max: Infinity,
+  { id: 'armor', name: 'Armor', icon: '🛡️', base: 15, growth: 1.13, max: Infinity,
     fx: L => `${fmt(tiered(100, 40, L))} base health`, note: 'Doubles every 25 levels' },
   { id: 'haste', name: 'Tempo', icon: '💨', base: 100, growth: 1.35, max: 50,
     fx: L => `${(1 + 0.02 * L).toFixed(2)} attacks / sec` },
@@ -48,15 +47,15 @@ export const UPGRADES = [
     fx: L => `${5 + L}% crit chance` },
   { id: 'critdmg', name: 'Ferocity', icon: '💥', base: 200, growth: 1.25, max: 100,
     fx: L => `${150 + 10 * L}% crit damage` },
-  { id: 'greed', name: 'Prospecting', icon: '🪙', base: 50, growth: 1.2, max: Infinity,
-    fx: L => `+${5 * L}% gold` },
+  { id: 'greed', name: 'Harvesters', icon: '⛏️', base: 50, growth: 1.2, max: Infinity,
+    fx: L => `+${5 * L}% shards` },
 ];
 
 export const RELICS = [
-  { id: 'might', name: 'Shard of Might', icon: '🔺', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% damage` },
-  { id: 'vitality', name: 'Shard of Vitality', icon: '💚', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% health` },
-  { id: 'fortune', name: 'Shard of Fortune', icon: '💰', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% gold` },
-  { id: 'insight', name: 'Shard of Insight', icon: '📘', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% experience` },
+  { id: 'might', name: 'Prism of Might', icon: '🔺', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% damage` },
+  { id: 'vitality', name: 'Prism of Vitality', icon: '💚', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% health` },
+  { id: 'fortune', name: 'Prism of Fortune', icon: '💰', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% shards` },
+  { id: 'insight', name: 'Prism of Insight', icon: '📘', base: 1, growth: 1.3, max: Infinity, fx: L => `+${25 * L}% experience` },
   { id: 'luck', name: 'Glinting Eye', icon: '🍀', base: 2, growth: 1.6, max: 10, fx: L => `+${L}% item drop chance` },
   { id: 'hourglass', name: 'Cracked Hourglass', icon: '⏳', base: 3, growth: 2, max: 6, fx: L => `+${5 * L}s boss timer` },
   { id: 'dreamer', name: 'Dreaming Prism', icon: '🌙', base: 2, growth: 2, max: 5, fx: L => `${50 + 10 * L}% offline gains` },
@@ -65,46 +64,77 @@ export const RELICS = [
 
 export const SKILLS = [
   { id: 'strike', name: 'Shard Strike', icon: '🗡️', cd: 12, unlock: 11, desc: 'Hit for 8× attack' },
-  { id: 'mend', name: 'Mend', icon: '✨', cd: 25, unlock: 21, desc: 'Restore 50% health' },
+  { id: 'mend', name: 'Mend', icon: '✨', cd: 25, unlock: 21, desc: 'Restore 50% health and cleanse ailments' },
   { id: 'frenzy', name: 'Frenzy', icon: '🔥', cd: 30, unlock: 31, desc: 'Double attack speed for 6s' },
 ];
 
-const ZONES = ['Glimmer Hollow', 'Ashen Steppe', 'Tidal Vault', 'Thornwild', 'Frostspire',
-  'Emberdeep', 'Gloomfen', 'Skyfracture', 'Obsidian Reach', 'The Prism Core'];
+// Enemy factions of the Shardrealms, in the order the campaign meets them.
+// tpl = sprite template, pal = [body, trim, eye]. cond is inflicted on hit; spirit makes attacks miss.
+export const FACTIONS = [
+  { id: 'grotto', name: 'Grottofolk', tpl: 'human', pal: ['#56664f', '#8a7f5a', '#d8e06a'], hp: 0.8, dmg: 0.85, interval: 1.3, trait: 'Horde · weak but quick',
+    units: ['Cave Goblin', 'Spore Thrower', 'Web Spider'], hero: 'Grotto Chief' },
+  { id: 'gnaw', name: 'Gnawswarm', tpl: 'human', pal: ['#5e5248', '#7a6a4a', '#9be06a'], hp: 0.75, dmg: 0.8, interval: 1.15, trait: 'Swarm · relentless attacks',
+    units: ['Tunnel Rat', 'Fizzlegunner', 'Misfire Engine'], hero: 'Swarm Tyrant' },
+  { id: 'iron', name: 'Ironhewers', tpl: 'beast', pal: ['#5f6b4a', '#7a4a32', '#e06a4a'], hp: 1.05, dmg: 1.25, interval: 1.7, trait: 'Brutal · heavy blows',
+    units: ['Scrap Grunt', 'Wolf Rider', 'Stomper'], hero: 'Warboss' },
+  { id: 'marrow', name: 'Marrow Legion', tpl: 'construct', pal: ['#b3ad9a', '#6e6a5e', '#7df9ff'], hp: 0.9, dmg: 0.9, interval: 1.4, trait: 'Legion · endless bone',
+    units: ['Bone Levy', 'Dust Archer', 'Tomb Construct'], hero: 'Deathlord' },
+  { id: 'wail', name: 'Wailing Host', tpl: 'spirit', pal: ['#93a3ab', '#5d6b73', '#e8ffff'], hp: 0.75, dmg: 1, interval: 1.5, spirit: 0.25, trait: 'Spirit · hard to hit',
+    units: ['Chain Wraith', 'Keening Widow', 'Scythe Shade'], hero: 'Lord of Mourning' },
+  { id: 'grove', name: 'Grovewardens', tpl: 'construct', pal: ['#5a4a36', '#55663a', '#b6e06a'], hp: 1.1, dmg: 0.95, interval: 1.6, cond: 'slow', trait: 'Thorns · slows',
+    units: ['Thorn Sprite', 'Briar Stalker', 'Tree Giant'], hero: 'Elder Heartwood' },
+  { id: 'march', name: 'Free Marches', tpl: 'human', pal: ['#6d6a5c', '#4d5a6e', '#e0c98a'], hp: 0.95, dmg: 1.45, interval: 2.2, trait: 'Powder · slow, hard volleys',
+    units: ['Pikeman', 'Arquebusier', 'Bombard Crew'], hero: 'Marshal of the Marches' },
+  { id: 'blight', name: 'Blightgarden', tpl: 'beast', pal: ['#6f7a4a', '#8a6a52', '#c8e04a'], hp: 1.35, dmg: 0.9, interval: 2.2, cond: 'poison', trait: 'Rot · poisons, hard to kill',
+    units: ['Rot Tender', 'Bloat Carrier', 'Mulch Hulk'], hero: 'The Merry Gardener' },
+  { id: 'ember', name: 'Emberbond', tpl: 'human', pal: ['#6b4636', '#a8843a', '#ff9a3d'], hp: 0.9, dmg: 1.1, interval: 1.5, cond: 'burn', trait: 'Embers · burns',
+    units: ['Ash Berserker', 'Goldskin Reaver', 'Lava Beast'], hero: 'Cinder Thane' },
+  { id: 'sun', name: 'Sunbrood', tpl: 'beast', pal: ['#5d7a6a', '#a8904a', '#ffe08a'], hp: 1.25, dmg: 1.05, interval: 1.8, trait: 'Scaled · tough hide',
+    units: ['Scale Warrior', 'Sun Acolyte', 'Great Saurian'], hero: 'Temple Keeper' },
+  { id: 'thorn', name: 'Thorncircle', tpl: 'human', pal: ['#4a3a52', '#7a2f3f', '#ff6a8a'], hp: 0.7, dmg: 0.8, interval: 1.0, trait: 'Blades · frail, lightning fast',
+    units: ['Blade Sister', 'Thorn Dancer', 'Blood Priestess'], hero: 'Matron of Thorns' },
+  { id: 'sky', name: 'Skyguild', tpl: 'construct', pal: ['#7a6a50', '#4a5560', '#7df9ff'], hp: 1.3, dmg: 1.4, interval: 2.3, trait: 'Armoured · superior firepower',
+    units: ['Deck Guard', 'Aether Gunner', 'Gunship'], hero: 'Guild Admiral' },
+  { id: 'pact', name: 'Black Pact', tpl: 'human', pal: ['#2f2f36', '#7a2222', '#ff4a3d'], hp: 1.15, dmg: 1.1, interval: 1.6, cond: 'weaken', trait: 'Dread · weakens',
+    units: ['Oathbreaker', 'Red Banner Knight', 'Horned Champion'], hero: 'Pact Warlord' },
+  { id: 'forge', name: 'Heavenforge', tpl: 'human', pal: ['#8a8f98', '#a8904a', '#bfe8ff'], hp: 1.4, dmg: 1.15, interval: 1.9, trait: 'Plate · few, costly, tough',
+    units: ['Oathsworn Footman', 'Storm Lancer', 'Forge Templar'], hero: 'Skylord' },
+];
+export const CONDS = { burn: 'Burning', poison: 'Poisoned', slow: 'Slowed', weaken: 'Weakened' };
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
-const ADJ = ['Glass', 'Hollow', 'Splintered', 'Feral', 'Gleaming', 'Jagged', 'Whispering', 'Molten', 'Pale', 'Twisted'];
-const NOUN = ['Wraith', 'Golem', 'Crawler', 'Stalker', 'Husk', 'Sentinel', 'Lurker', 'Mite', 'Revenant', 'Maw'];
 const ITEM_PREFIX = ['Chipped', 'Polished', 'Resonant', 'Radiant', 'Primordial'];
 const ITEM_NOUN = { weapon: ['Shardblade', 'Edge', 'Glaive', 'Fang'], armor: ['Carapace', 'Mantle', 'Aegis', 'Shell'], charm: ['Prism', 'Locket', 'Sigil', 'Lens'] };
-export const STAT_LABEL = { atk: 'Attack', hp: 'Health', gold: 'Gold', xp: 'Experience', critDmg: 'Crit Damage' };
+export const STAT_LABEL = { atk: 'Attack', hp: 'Health', shards: 'Shards', xp: 'Experience', critDmg: 'Crit Damage' };
 export const SLOT_ICON = { weapon: '🗡️', armor: '🥋', charm: '🔮' };
 
 export const zoneOf = wave => Math.ceil(wave / 10);
+export const factionOf = wave => FACTIONS[(zoneOf(wave) - 1) % FACTIONS.length];
 export function zoneName(wave) {
-  const z = zoneOf(wave) - 1;
-  return ZONES[z % ZONES.length] + (ROMAN[Math.floor(z / ZONES.length)] ?? ` ${Math.floor(z / ZONES.length) + 1}`);
+  const cycle = Math.floor((zoneOf(wave) - 1) / FACTIONS.length);
+  return factionOf(wave).name + (ROMAN[cycle] ?? ` ${cycle + 1}`);
 }
-const enemyGold = wave => 3 * 1.13 ** (wave - 1);
+const enemyShards = wave => 3 * 1.13 ** (wave - 1);
 
 export function upgradeCost(def, L) { return Math.ceil(def.base * def.growth ** L); }
 export function relicCost(def, L) { return Math.ceil(def.base * def.growth ** L); }
 export function xpNeed(level) { return Math.ceil(25 * 1.22 ** (level - 1)); }
-export function shardsFor(runMaxWave) {
+export function prismsFor(runMaxWave) {
   return runMaxWave < PRESTIGE_WAVE ? 0 : Math.floor((runMaxWave / 10) ** 1.5);
 }
 
 function newState() {
   return {
-    v: 1, gold: 0, shards: 0, level: 1, xp: 0, wave: 1, hp: 100,
+    v: 1, shards: 0, prisms: 0, level: 1, xp: 0, wave: 1, hp: 100,
     autoAdvance: true, retryT: 0, bossT: 0, frenzy: 0,
     upgrades: Object.fromEntries(UPGRADES.map(u => [u.id, 0])),
     relics: Object.fromEntries(RELICS.map(r => [r.id, 0])),
     gear: { weapon: null, armor: null, charm: null },
     bag: [], autoSalvage: 0, nextId: 1,
     cd: { strike: 0, mend: 0, frenzy: 0 },
+    cond: { burn: 0, poison: 0, slow: 0, weaken: 0, dot: 0 },
     enemy: null,
-    stats: { maxWave: 1, runMaxWave: 1, kills: 0, prestiges: 0, totalShards: 0, playTime: 0, runTime: 0 },
-    rates: { gold: 0, xp: 0 },
+    stats: { maxWave: 1, runMaxWave: 1, kills: 0, prestiges: 0, totalPrisms: 0, playTime: 0, runTime: 0 },
+    rates: { shards: 0, xp: 0 },
     settings: { autoRetry: true, dmgNumbers: true, buyAmount: 1 },
     lastSeen: Date.now(),
   };
@@ -125,7 +155,7 @@ export class Game {
     this.s = merge(newState(), saved);
     this.listener = () => {};
     this.heroT = 0; this.enemyT = 0;
-    this.acc = { gold: 0, xp: 0, t: 0 };
+    this.acc = { shards: 0, xp: 0, t: 0 };
     this.recalc();
     if (!this.s.enemy) { this.s.hp = this.st.hp; this.spawn(); }
   }
@@ -134,7 +164,7 @@ export class Game {
 
   recalc() {
     const s = this.s, u = s.upgrades, r = s.relics;
-    const g = { atk: 0, hp: 0, gold: 0, xp: 0, critDmg: 0 };
+    const g = { atk: 0, hp: 0, shards: 0, xp: 0, critDmg: 0 };
     for (const it of Object.values(s.gear)) if (it) g[it.stat] += it.val;
     const lv = 1 + 0.05 * (s.level - 1);
     this.st = {
@@ -143,7 +173,7 @@ export class Game {
       aspd: 1 + 0.02 * u.haste,
       crit: 0.05 + 0.01 * u.crit,
       critDmg: 1.5 + 0.1 * u.critdmg + g.critDmg,
-      goldMult: (1 + 0.05 * u.greed) * (1 + g.gold) * (1 + 0.25 * r.fortune),
+      shardMult: (1 + 0.05 * u.greed) * (1 + g.shards) * (1 + 0.25 * r.fortune),
       xpMult: (1 + g.xp) * (1 + 0.25 * r.insight),
       drop: 0.06 + 0.01 * r.luck,
       bossTime: 30 + 5 * r.hourglass,
@@ -153,12 +183,14 @@ export class Game {
   }
 
   spawn() {
-    const s = this.s, w = s.wave, boss = w % 10 === 0;
-    const hp = 12 * 1.145 ** (w - 1) * (boss ? 6 : 1);
+    const s = this.s, w = s.wave, boss = w % 10 === 0, f = factionOf(w);
+    const hp = 12 * 1.145 ** (w - 1) * (boss ? 6 : 1) * f.hp;
+    const unit = boss ? 3 : Math.floor(((w - 1) % 10) / 3);
     s.enemy = {
-      wave: w, boss, hp, maxHp: hp,
-      dmg: 3 * 1.14 ** (w - 1) * (boss ? 2 : 1),
-      name: boss ? `Warden of ${zoneName(w)}` : `${ADJ[(w * 7) % ADJ.length]} ${NOUN[(w * 3 + zoneOf(w)) % NOUN.length]}`,
+      wave: w, boss, hp, maxHp: hp, unit,
+      dmg: 3 * 1.14 ** (w - 1) * (boss ? 2 : 1) * f.dmg,
+      interval: f.interval, cond: f.cond || null, spirit: f.spirit || 0,
+      name: boss ? f.hero : f.units[unit],
     };
     s.bossT = boss ? this.st.bossTime : 0;
     this.enemyT = 0;
@@ -184,16 +216,27 @@ export class Game {
       if (s.retryT <= 0) { s.retryT = 0; s.autoAdvance = true; }
     }
     s.hp = Math.min(st.hp, s.hp + st.hp * 0.03 * d);
+    const c = s.cond;
+    if (c.burn > 0 || c.poison > 0) {
+      s.hp -= c.dot * d;
+      if (s.hp <= 0) return this.retreat('death');
+    }
+    for (const k in CONDS) if (c[k] > 0) c[k] = Math.max(0, c[k] - d);
 
-    this.heroT += d * st.aspd * (s.frenzy > 0 ? 2 : 1);
+    this.heroT += d * st.aspd * (s.frenzy > 0 ? 2 : 1) * (c.slow > 0 ? 0.7 : 1);
     while (this.heroT >= 1) { this.heroT -= 1; this.heroHit(1, 'attack'); }
 
     const e = s.enemy;
     this.enemyT += d;
-    if (this.enemyT >= ENEMY_INTERVAL) {
-      this.enemyT -= ENEMY_INTERVAL;
+    if (this.enemyT >= e.interval) {
+      this.enemyT -= e.interval;
       s.hp -= e.dmg;
       this.emit('heroHit', { dmg: e.dmg });
+      if (e.cond && this.rng() < 0.5) {
+        c[e.cond] = e.cond === 'poison' ? 5 : 3;
+        if (e.cond === 'burn') c.dot = e.dmg * 0.3;
+        if (e.cond === 'poison') c.dot = e.dmg * 0.2;
+      }
       if (s.hp <= 0) return this.retreat('death');
     }
     if (e.boss) {
@@ -203,17 +246,18 @@ export class Game {
 
     this.acc.t += d;
     if (this.acc.t >= 10) {
-      const g = this.acc.gold / this.acc.t, x = this.acc.xp / this.acc.t;
-      s.rates.gold = s.rates.gold ? s.rates.gold * 0.6 + g * 0.4 : g;
+      const g = this.acc.shards / this.acc.t, x = this.acc.xp / this.acc.t;
+      s.rates.shards = s.rates.shards ? s.rates.shards * 0.6 + g * 0.4 : g;
       s.rates.xp = s.rates.xp ? s.rates.xp * 0.6 + x * 0.4 : x;
-      this.acc = { gold: 0, xp: 0, t: 0 };
+      this.acc = { shards: 0, xp: 0, t: 0 };
     }
   }
 
   heroHit(mult, kind) {
     const s = this.s, st = this.st;
+    if (kind !== 'skill' && s.enemy.spirit && this.rng() < s.enemy.spirit) return this.emit('miss');
     const crit = this.rng() < st.crit;
-    const dmg = st.atk * mult * (crit ? st.critDmg : 1);
+    const dmg = st.atk * mult * (crit ? st.critDmg : 1) * (s.cond.weaken > 0 ? 0.75 : 1);
     s.enemy.hp -= dmg;
     this.emit('hit', { dmg, crit, kind });
     if (s.enemy.hp <= 0) this.kill();
@@ -223,11 +267,11 @@ export class Game {
 
   kill() {
     const s = this.s, st = this.st, e = s.enemy;
-    const gold = enemyGold(e.wave) * (e.boss ? 8 : 1) * st.goldMult;
+    const shards = enemyShards(e.wave) * (e.boss ? 8 : 1) * st.shardMult;
     const xp = 4 * 1.12 ** (e.wave - 1) * (e.boss ? 8 : 1) * st.xpMult;
-    s.gold += gold; this.acc.gold += gold; this.acc.xp += xp;
+    s.shards += shards; this.acc.shards += shards; this.acc.xp += xp;
     s.stats.kills++;
-    this.emit('kill', { gold, boss: e.boss });
+    this.emit('kill', { shards, boss: e.boss });
     this.gainXp(xp);
     if (e.boss || this.rng() < st.drop) this.drop(e.wave, e.boss);
     s.hp = Math.min(this.st.hp, s.hp + this.st.hp * 0.05);
@@ -257,10 +301,13 @@ export class Game {
     s.wave = Math.max(1, s.wave - 1);
     s.autoAdvance = false; s.retryT = 20;
     s.hp = this.st.hp;
+    this.clearConds();
     this.heroT = 0;
     this.emit('retreat', reason);
     this.spawn();
   }
+
+  clearConds() { this.s.cond = { burn: 0, poison: 0, slow: 0, weaken: 0, dot: 0 }; }
 
   toggleAdvance() { const s = this.s; s.autoAdvance = !s.autoAdvance; s.retryT = 0; }
 
@@ -272,7 +319,7 @@ export class Game {
     s.cd[id] = def.cd;
     this.emit('cast', def);
     if (id === 'strike') this.heroHit(8, 'skill');
-    else if (id === 'mend') s.hp = Math.min(this.st.hp, s.hp + this.st.hp * 0.5);
+    else if (id === 'mend') { s.hp = Math.min(this.st.hp, s.hp + this.st.hp * 0.5); this.clearConds(); }
     else if (id === 'frenzy') s.frenzy = 6;
     return true;
   }
@@ -284,8 +331,8 @@ export class Game {
     const limit = amount === 'max' ? 1e4 : amount;
     while (n < limit && s.upgrades[id] < def.max) {
       const c = upgradeCost(def, s.upgrades[id]);
-      if (s.gold < c) break;
-      s.gold -= c; s.upgrades[id]++; n++;
+      if (s.shards < c) break;
+      s.shards -= c; s.upgrades[id]++; n++;
     }
     if (n) this.recalc();
     return n;
@@ -294,8 +341,8 @@ export class Game {
   buyRelic(id) {
     const s = this.s, def = RELICS.find(r => r.id === id);
     const c = relicCost(def, s.relics[id]);
-    if (s.relics[id] >= def.max || s.shards < c) return false;
-    s.shards -= c; s.relics[id]++;
+    if (s.relics[id] >= def.max || s.prisms < c) return false;
+    s.prisms -= c; s.relics[id]++;
     this.recalc();
     return true;
   }
@@ -309,17 +356,17 @@ export class Game {
     const slot = ['weapon', 'armor', 'charm'][Math.floor(this.rng() * 3)];
     const R = RARITIES[rarity];
     let val = (0.1 + 0.03 * zone) * R.mult * (0.85 + this.rng() * 0.3);
-    let stat = slot === 'weapon' ? 'atk' : slot === 'armor' ? 'hp' : ['gold', 'xp', 'critDmg'][Math.floor(this.rng() * 3)];
-    if (stat === 'gold' || stat === 'xp') val *= 0.8;
+    let stat = slot === 'weapon' ? 'atk' : slot === 'armor' ? 'hp' : ['shards', 'xp', 'critDmg'][Math.floor(this.rng() * 3)];
+    if (stat === 'shards' || stat === 'xp') val *= 0.8;
     if (stat === 'critDmg') val *= 0.5;
     const nouns = ITEM_NOUN[slot];
     const item = {
       id: s.nextId++, slot, rarity, stat, val: Math.round(val * 1000) / 1000, zone,
       name: `${ITEM_PREFIX[rarity]} ${nouns[Math.floor(this.rng() * nouns.length)]}`,
-      sell: Math.ceil(enemyGold(wave) * 10 * R.mult),
+      sell: Math.ceil(enemyShards(wave) * 10 * R.mult),
     };
     if (rarity < s.autoSalvage || s.bag.length >= BAG_SIZE) {
-      s.gold += item.sell * this.st.goldMult;
+      s.shards += item.sell * this.st.shardMult;
       this.emit('salvaged', item);
       return;
     }
@@ -340,7 +387,7 @@ export class Game {
     const s = this.s, i = s.bag.findIndex(it => it.id === id);
     if (i < 0) return;
     const [item] = s.bag.splice(i, 1);
-    s.gold += item.sell * this.st.goldMult;
+    s.shards += item.sell * this.st.shardMult;
   }
 
   salvageBelow(rarity) {
@@ -356,18 +403,19 @@ export class Game {
 
   // ---- prestige ----
   prestige() {
-    const s = this.s, gain = shardsFor(s.stats.runMaxWave);
+    const s = this.s, gain = prismsFor(s.stats.runMaxWave);
     if (!gain) return 0;
-    s.shards += gain; s.stats.totalShards += gain; s.stats.prestiges++;
-    s.gold = 0; s.level = 1; s.xp = 0; s.wave = 1;
+    s.prisms += gain; s.stats.totalPrisms += gain; s.stats.prestiges++;
+    s.shards = 0; s.level = 1; s.xp = 0; s.wave = 1;
     for (const k in s.upgrades) s.upgrades[k] = 0;
     for (const k in s.cd) s.cd[k] = 0;
     s.bag = []; s.frenzy = 0; s.autoAdvance = true; s.retryT = 0;
     s.stats.runMaxWave = 1; s.stats.runTime = 0;
-    s.rates = { gold: 0, xp: 0 };
-    this.acc = { gold: 0, xp: 0, t: 0 };
+    s.rates = { shards: 0, xp: 0 };
+    this.acc = { shards: 0, xp: 0, t: 0 };
     this.recalc();
     s.hp = this.st.hp;
+    this.clearConds();
     this.spawn();
     return gain;
   }
@@ -376,13 +424,13 @@ export class Game {
   applyOffline(seconds) {
     const s = this.s;
     const t = Math.min(seconds, OFFLINE_CAP);
-    const gold = s.rates.gold * t * this.st.offline;
+    const shards = s.rates.shards * t * this.st.offline;
     const xp = s.rates.xp * t * this.st.offline;
     const before = s.level;
-    s.gold += gold;
+    s.shards += shards;
     if (xp > 0) this.gainXp(xp);
     s.hp = this.st.hp;
-    return { seconds, counted: t, gold, levels: s.level - before, capped: seconds > OFFLINE_CAP };
+    return { seconds, counted: t, shards, levels: s.level - before, capped: seconds > OFFLINE_CAP };
   }
 
   serialize() { this.s.lastSeen = Date.now(); return JSON.stringify(this.s); }

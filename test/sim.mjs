@@ -1,5 +1,5 @@
 // Headless pacing check: plays greedily and prints progress.  node test/sim.mjs
-import { Game, UPGRADES, RELICS, upgradeCost, relicCost, shardsFor, fmt } from '../js/game.js';
+import { Game, UPGRADES, RELICS, upgradeCost, relicCost, prismsFor, fmt } from '../js/game.js';
 
 let seed = 42;
 const rng = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -23,11 +23,11 @@ for (let run = 1; run <= 3; run++) {
   const start = t;
   for (const m of marks) {
     while (t - start < m * 60) { g.update(1); act(); t++; }
-    console.log(`run ${run} @${String(m).padStart(3)}min wave ${String(g.s.wave).padStart(3)} (max ${g.s.stats.runMaxWave}) lvl ${g.s.level} gold ${fmt(g.s.gold)} retreats ${fails} prestige=${shardsFor(g.s.stats.runMaxWave)}`);
+    console.log(`run ${run} @${String(m).padStart(3)}min wave ${String(g.s.wave).padStart(3)} (max ${g.s.stats.runMaxWave}) lvl ${g.s.level} shards ${fmt(g.s.shards)} retreats ${fails} prestige=${prismsFor(g.s.stats.runMaxWave)}`);
     if (run < 3 && m === 30) break;
   }
   if (run === 3) break;
-  console.log(`  -> shatter for ${g.prestige()} shards`);
+  console.log(`  -> shatter for ${g.prestige()} prisms`);
   for (let guard = 0; guard < 200; guard++) {
     const def = RELICS.filter(r => g.s.relics[r.id] < r.max)
       .sort((a, b) => relicCost(a, g.s.relics[a.id]) - relicCost(b, g.s.relics[b.id]))[0];
