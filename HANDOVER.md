@@ -20,6 +20,27 @@ The look now uses the real Shardrealms art. `node tools/import-art.cjs <path to 
 - Still placeholder: a few toast emojis, the "More" menu glyph, the app icon.
 - Checked only in an emulated phone browser (375x812 and 360x620). `npm test` ends with "ok".
 
+## Depth and replay value (PC session, 2026-11-28)
+
+Added because the loop was one line without decisions (always buy the cheapest upgrade). All rules are in
+`js/game.js`, the new "Hero" tab is `renderHero` in `js/ui.js`.
+
+- Heroes (`HEROES`): one per faction, each with one rule of its own. The run starts with the Heavenforge hero;
+  beating a faction hero makes it recruitable for prisms (`recruitCost`, rising). The hero for the next run is
+  chosen when shattering. Player sprites: `art/u/h_<faction>.png`, facing east, in blue.
+  This answers open question 1 provisionally; the owner has not confirmed it.
+- Renown: every 10 waves of each hero's best run gives +2% damage and health to all heroes.
+- Boons (`BOONS`, 18): the first kill of a faction hero in a run offers one of three; they last until the next shatter.
+- Veterans (`AFFIXES`): 12% of line enemies carry one rule and pay four times as much; faction heroes go into a
+  frenzy below half health and carry a rule from the second circle on.
+- Mastery per faction from kills (`MASTERY`), trophies that pay prisms once (`TROPHIES`), rare and better gear has a second stat.
+- Pacing: enemy growth was raised (health 1.18, damage 1.175 per wave). The simulation's first run reaches wave 30
+  after 5 minutes and wave 60 after 30; each further run gets about 10 waves deeper.
+- `npm test` now also plays every hero for 20 minutes (they must stay within 15 waves of each other), loads a
+  save from before these systems, and compares two ways of choosing boons.
+- Not done: the four sides, buildings, harvesters as their own system. Hero rules are balanced by simulation
+  only, nobody has played them by hand for long.
+
 ## What this is
 
 A mobile idle auto-battler set in the owner's own world, Shardrealms (German: Splitterreiche).

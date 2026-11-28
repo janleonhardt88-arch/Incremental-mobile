@@ -1,6 +1,6 @@
 import {
   Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
-  CONDS, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
+  CONDS, HEROES, BOONS, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
 import { ART } from './art.js';
 
@@ -27,6 +27,8 @@ const ICON = {
   weapon: 'w1', armor: 'a1', haste: 'spell_sky', crit: 'spell_mrk', critdmg: 'spell_eis', greed: 'harv',
   might: 'w2', vitality: 'a2', fortune: 'spell_gil', insight: 'spell_geb', luck: 'spell_dor', hourglass: 'spell_kla', dreamer: 'spell_grt', reflex: 'spell_glu',
   strike: 'spell_ech', mend: 'spell_hai', frenzy: 'spell_pak',
+  keen: 'w1', stout: 'a1', swift: 'spell_sky', deadly: 'spell_mrk', cruel: 'spell_eis', greedy: 'harv', wise: 'spell_geb', leech: 'spell_pak', thorns: 'spell_dor',
+  execute: 'spell_ech', giant: 'w2', tapper: 'spell_glu', echo: 'spell_gil', scavenger: 'spell_grt', ward: 'a2', momentum: 'spell_nag', timekeeper: 'spell_kla', ambush: 'spell_seu',
 };
 const ic = id => (id === 'charm' ? '<img class="pic sq" src="art/bg/crystal1.png" alt="">' : `<img class="pic" src="art/ic/${ICON[id]}.png" alt="">`);
 
@@ -88,9 +90,13 @@ const dom = {
   heroSprite: $('#heroSprite'), heroHp: $('#heroHp'), heroHpTxt: $('#heroHpTxt'),
   enemyUnit: $('#enemyUnit'), enemySprite: $('#enemySprite'), enemyName: $('#enemyName'), enemyHp: $('#enemyHp'), enemyHpTxt: $('#enemyHpTxt'), emblem: $('#emblem'),
   fx: $('#fx'), bg: $('#bg'), debris: $('#debris'), conds: $('#conds'), trait: $('#trait'), skills: $('#skills'), toasts: $('#toasts'), modal: $('#modal'), sheet: $('#modal .sheet'),
-  gearBadge: $('#gearBadge'), shatterBadge: $('#shatterBadge'),
+  gearBadge: $('#gearBadge'), shatterBadge: $('#shatterBadge'), heroBadge: $('#heroBadge'), boonBtn: $('#boonBtn'), navHero: $('#navHero'),
 };
-setSprite(dom.heroSprite, 'player', ART.player);
+const emb = id => `<img class="emblem" src="art/em/${id}.png" alt="">`;
+function drawHero() {
+  setSprite(dom.heroSprite, `h_${game.s.hero}`, ART.heroes[game.s.hero]);
+  dom.navHero.src = `art/em/${game.s.hero}.png`;
+}
 for (let i = 0; i < 10; i++) dom.pips.append(el('i', i === 9 ? 'boss' : ''));
 
 let shownZone = 0;
@@ -144,6 +150,12 @@ function bind() {
       case 'kill': floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy'); scar(); break;
       case 'miss': if (!document.hidden) { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); floatText('miss', 'miss', 'enemy'); } break;
       case 'spawn': drawEnemy(); break;
+      case 'block': floatText('blocked', 'miss', 'hero'); break;
+      case 'revive': toast(`${emb(game.s.hero)} Risen again`); break;
+      case 'heroMet': toast(`${emb(FACTIONS.find(f => f.name === d.faction).id)} ${d.name} can now be recruited`); break;
+      case 'mastery': toast(`${emb(d.faction.id)} ${d.faction.name}: mastery ${d.tier}`); break;
+      case 'trophy': toast(`${PR} Trophy: ${d.name} · +${d.prisms}`); break;
+      case 'boon': toast('A boon awaits your choice'); break;
       case 'drop': {
         const R = RARITIES[d.rarity];
         if (activeTab !== 'gear') newItems++;
@@ -163,7 +175,8 @@ function drawEnemy() {
   const e = game.s.enemy;
   const f = factionOf(e.wave);
   setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
-  setText(dom.trait, f.trait);
+  setText(dom.trait, e.elite ? AFFIXES[e.elite] : f.trait);
+  dom.enemyUnit.classList.toggle('elite', !!e.elite);
   if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(shownZone); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
   dom.enemyUnit.classList.toggle('boss', e.boss);
   pulse(dom.enemySprite, 'in');
@@ -253,7 +266,8 @@ function renderUpgrades() {
 }
 
 // ---------- gear tab ----------
-const statText = it => `+${pct(it.val)} ${STAT_LABEL[it.stat]}`;
+const pc = v => (v < 0.1 ? `${(v * 100).toFixed(1)}%` : pct(v));
+const statText = it => `+${pc(it.val)} ${STAT_LABEL[it.stat]}` + (it.stat2 ? `<br>+${pc(it.val2)} ${STAT_LABEL[it.stat2]}` : '');
 
 function itemTile(it, slotName) {
   if (!it) return el('div', 'item empty', `${slotName ? ic(slotName) : ''}${slotName ? `<em>${slotName}</em>` : ''}`);
@@ -265,7 +279,7 @@ function itemTile(it, slotName) {
 function showItem(it, equipped) {
   const R = RARITIES[it.rarity], cur = game.s.gear[it.slot];
   let cmp = '';
-  if (!equipped && cur) cmp = `<div class="line"><span>Equipped</span><span>${cur.name}: ${statText(cur)}</span></div>`;
+  if (!equipped && cur) cmp = `<div class="line"><span>Equipped</span><span>${cur.name}<br>${statText(cur)}</span></div>`;
   const html = `<h2 style="color:${R.color}">${ic(it.slot)} ${it.name}</h2>
     <p>${R.name} ${it.slot} · Zone ${it.zone}</p>
     <div class="line"><span>Bonus</span><b>${statText(it)}</b></div>${cmp}`;
@@ -315,14 +329,21 @@ function buildShatter() {
   const tab = $('#tab-shatter');
   tab.innerHTML = `<div class="shatter-card"><div>Shatter the world to gain</div><div class="big"><span id="shGain">0</span> ${PR}</div>
     <p id="shInfo"></p><button id="shBtn" class="btn shard wide">Shatter</button></div>
-    <p>Shattering resets shards, level, upgrades and your bag. Prisms, relics and equipped gear stay with you.</p><h3>Relics</h3>`;
+    <p>Shattering resets shards, level, upgrades, boons and your bag. Prisms, relics, equipped gear, heroes and renown stay with you, and you may send another hero.</p><h3>Relics</h3>`;
   sh.gain = $('#shGain'); sh.info = $('#shInfo'); sh.btn = $('#shBtn'); sh.rows = {};
   sh.btn.onclick = () => {
     const gain = prismsFor(game.s.stats.runMaxWave);
-    modal(`<h2>Shatter the world?</h2><p>You restart from Zone 1 and gain <b style="color:var(--prism)">${gain} ${PR}</b>. Equipped gear and relics are kept.</p>`, [
+    let next = game.s.hero;
+    modal(`<h2>Shatter the world?</h2><p>You restart from Zone 1 and gain <b style="color:var(--prism)">${gain} ${PR}</b>. Equipped gear, relics, heroes and renown are kept; boons are lost.</p><h3>Who leads the next run?</h3><div class="pick" id="heroPick"></div><p id="heroPickTxt"></p>`, [
       { label: 'Not yet', cls: 'ghost' },
-      { label: 'Shatter', cls: 'shard', fn: () => { const g = game.prestige(); gearDirty = relicDirty = true; buildSkills(); save(); toast(`${PR} +${g} prisms`); } },
+      { label: 'Shatter', cls: 'shard', fn: () => { const g = game.prestige(next); gearDirty = relicDirty = true; drawHero(); buildSkills(); save(); toast(`${PR} +${g} prisms`); } },
     ]);
+    const paint = () => {
+      $('#heroPick').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === next));
+      $('#heroPickTxt').innerHTML = `<b>${HEROES[next].name}</b> · ${HEROES[next].title}: ${HEROES[next].desc}`;
+    };
+    for (const id of game.s.heroes) { const b = el('button', '', emb(id)); b.dataset.id = id; b.onclick = () => { next = id; paint(); }; $('#heroPick').append(b); }
+    paint();
   };
   for (const r of RELICS) {
     const row = el('div', 'row', `<div class="ic">${ic(r.id)}</div><div class="info"><div class="nm">${r.name}<small></small></div><div class="fx"></div></div>`);
@@ -348,6 +369,59 @@ function renderShatter() {
     row.btn.innerHTML = maxed ? 'MAX' : `${fmt(c)} ${PR}`;
   }
   relicDirty = false;
+}
+
+// ---------- hero tab: the hero of this run, boons, the roster, mastery, trophies ----------
+function chooseBoon() {
+  const offer = game.boonOffer();
+  if (!offer) return;
+  modal('<h2>Choose a boon</h2><p>Spoils of a fallen faction hero. It lasts until you shatter the world.</p>', [{ label: 'Later', cls: 'ghost' }]);
+  for (const b of offer) {
+    const have = game.s.boons[b.id] || 0;
+    const row = el('button', 'row boon', `<div class="ic">${ic(b.id)}</div><div class="info"><div class="nm">${b.name}${have ? `<small>×${have} → ×${have + 1}</small>` : ''}</div><div class="fx">${b.desc}</div></div>`);
+    row.onclick = () => { game.pickBoon(b.id); closeModal(); if (game.s.pendingBoons) chooseBoon(); };
+    dom.sheet.insertBefore(row, dom.sheet.lastElementChild);
+  }
+}
+
+let heroKey = '';
+function renderHero() {
+  const s = game.s, cost = recruitCost(s);
+  const key = JSON.stringify([s.hero, s.heroes, s.met, s.boons, s.pendingBoons, s.prisms >= cost, s.best, s.trophies, FACTIONS.map(f => masteryTier(s.fkills[f.id] || 0)), Math.floor(s.stats.playTime / 5)]);
+  if (key === heroKey) return;
+  heroKey = key;
+  const tab = $('#tab-hero'), h = HEROES[s.hero], top = $('#panel').scrollTop;
+  tab.innerHTML = `<div class="row herocard">${emb(s.hero)}<div class="info"><div class="nm">${h.name}<small>${h.faction}</small></div><div class="fx"><b>${h.title}</b> · ${h.desc}</div></div></div>
+    <div class="line"><span>Renown ${game.st.renown}</span><b>+${game.st.renown * 2}% damage and health</b></div>
+    <p>Every 10 waves of each hero's best run is one renown, so every hero you take far makes all of them stronger.</p>
+    <h3>Boons of this run</h3>`;
+  const mine = BOONS.filter(b => s.boons[b.id]);
+  if (s.pendingBoons) { const b = el('button', 'btn shard wide', 'Choose a boon'); b.onclick = chooseBoon; b.style.marginBottom = '7px'; tab.append(b); }
+  for (const b of mine) tab.append(el('div', 'row', `<div class="ic">${ic(b.id)}</div><div class="info"><div class="nm">${b.name}<small>×${s.boons[b.id]}</small></div><div class="fx">${b.desc}</div></div>`));
+  if (!mine.length && !s.pendingBoons) tab.append(el('p', '', 'Each faction hero you defeat for the first time in a run lets you choose one of three boons.'));
+
+  tab.append(el('h3', '', `Heroes ${s.heroes.length}/${FACTIONS.length}`));
+  tab.append(el('p', '', 'Defeat a faction hero, then win them over with prisms. You choose who leads when you shatter the world.'));
+  for (const f of FACTIONS) {
+    const d = HEROES[f.id], own = s.heroes.includes(f.id), met = s.met.includes(f.id);
+    const row = el('div', `row ${own ? '' : 'dimmed'}`, `${emb(f.id)}<div class="info"><div class="nm">${own || met ? d.name : '???'}<small>${f.name}</small></div><div class="fx">${own || met ? `<b>${d.title}</b> · ${d.desc}` : 'Defeat the hero of this faction first'}</div></div>`);
+    if (own) row.append(el('span', 'tag', f.id === s.hero ? 'Leading' : s.best[f.id] ? `Wave ${s.best[f.id]}` : 'Ready'));
+    else if (met) { const b = el('button', 'btn shard', `${fmt(cost)} ${PR}`); b.disabled = s.prisms < cost; b.onclick = () => { if (game.recruit(f.id)) toast(`${emb(f.id)} ${d.name} joins you`); }; row.append(b); }
+    tab.append(row);
+  }
+
+  tab.append(el('h3', '', 'Mastery'));
+  tab.append(el('p', '', 'Kills against a faction raise your mastery: +5% damage against it and +5% spoils from it per level.'));
+  const grid = el('div', 'mastery');
+  for (const f of FACTIONS) {
+    const n = s.fkills[f.id] || 0, t = masteryTier(n);
+    grid.append(el('div', n ? '' : 'dimmed', `${emb(f.id)}<b>${t}</b><small>${t < MASTERY.length ? `${fmt(n)}/${fmt(MASTERY[t])}` : 'max'}</small>`));
+  }
+  tab.append(grid);
+
+  tab.append(el('h3', '', `Trophies ${Object.keys(s.trophies).length}/${TROPHIES.length}`));
+  for (const t of TROPHIES) tab.append(el('div', `row ${s.trophies[t.id] ? 'done' : 'dimmed'}`, `<div class="info"><div class="nm">${t.name}</div><div class="fx">${t.desc}</div></div><span class="tag">${s.trophies[t.id] ? 'Done' : `+${t.prisms} ${PR}`}</span>`));
+  $('#panel').scrollTop = top;
 }
 
 // ---------- more tab ----------
@@ -395,7 +469,7 @@ function renderMore() {
   const s = game.s, st = game.st;
   const grid = rows => rows.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
   const h = grid([['Attack', fmt(st.atk)], ['Health', fmt(st.hp)], ['Attacks / sec', (st.aspd * (s.frenzy > 0 ? 2 : 1)).toFixed(2)],
-    ['Crit chance', pct(st.crit)], ['Crit damage', pct(st.critDmg)], ['Shard bonus', '×' + st.shardMult.toFixed(2)], ['XP bonus', '×' + st.xpMult.toFixed(2)], ['Drop chance', pct(st.drop)]]);
+    ['Crit chance', pct(st.crit)], ['Crit damage', pct(st.critDmg)], ['Shard bonus', '×' + st.shardMult.toFixed(2)], ['XP bonus', '×' + st.xpMult.toFixed(2)], ['Drop chance', pct(st.drop)], ['Blows avoided', pct(st.avoid)], ['Renown', `${st.renown} · +${st.renown * 2}%`]]);
   if (more.hero.innerHTML !== h) more.hero.innerHTML = h;
   const r = grid([['Furthest wave ever', s.stats.maxWave], ['Furthest this run', s.stats.runMaxWave], ['Enemies slain', fmt(s.stats.kills)],
     ['Shatters', s.stats.prestiges], ['Prisms earned', fmt(s.stats.totalPrisms)], ['This run', fmtTime(s.stats.runTime)], ['Time played', fmtTime(s.stats.playTime)]]);
@@ -430,15 +504,20 @@ function render() {
     const cool = b.querySelector('.cool');
     if (!cool) continue;
     const sk = SKILLS.find(k => k.id === b.dataset.id), left = s.cd[sk.id];
-    cool.style.transform = `scaleY(${left / sk.cd})`;
+    cool.style.transform = `scaleY(${Math.min(1, left / (sk.cd * st.cdr))})`;
     b.classList.toggle('ready', left <= 0);
   }
 
   if (activeTab === 'upgrades') renderUpgrades();
   else if (activeTab === 'gear') renderGear();
   else if (activeTab === 'shatter') renderShatter();
+  else if (activeTab === 'hero') renderHero();
   else renderMore();
 
+  dom.boonBtn.classList.toggle('hidden', !s.pendingBoons);
+  if (s.pendingBoons) setText(dom.boonBtn, s.pendingBoons > 1 ? `Choose a boon (${s.pendingBoons})` : 'Choose a boon');
+  const canRecruit = s.met.some(id => !s.heroes.includes(id)) && s.prisms >= recruitCost(s);
+  dom.heroBadge.classList.toggle('hidden', !(s.pendingBoons || canRecruit));
   dom.gearBadge.classList.toggle('hidden', !newItems);
   if (newItems) setText(dom.gearBadge, String(newItems));
   const canRelic = RELICS.some(r => s.relics[r.id] < r.max && s.prisms >= relicCost(r, s.relics[r.id]));
@@ -455,12 +534,14 @@ document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click'
   if (activeTab === 'shatter') relicDirty = true;
 }));
 dom.advance.onclick = () => game.toggleAdvance();
+dom.boonBtn.onclick = chooseBoon;
 dom.enemyUnit.addEventListener('pointerdown', () => game.tap());
 
 // ---------- lifecycle ----------
 function buildAll() {
   shownZone = 0;
-  bind(); buildSkills(); buildUpgrades(); buildShatter(); buildMore(); drawEnemy();
+  heroKey = '';
+  bind(); drawHero(); buildSkills(); buildUpgrades(); buildShatter(); buildMore(); drawEnemy();
   gearDirty = relicDirty = true; newItems = 0;
 }
 

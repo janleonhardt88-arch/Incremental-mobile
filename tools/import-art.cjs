@@ -96,11 +96,14 @@ for (const [fid, [gid, hue, sat, remains]] of Object.entries(MAP)) {
   copy(path.join(ART, 'bestiary', `emblem-${gid}.png`), 'em', `${fid}.png`);
   info.factions[fid] = { name: nameOf(`faction-${gid}`), remains, units };
 }
-{
-  const [gid, role, hue, sat] = PLAYER, u = unitStrip(gid, role, E, hue, sat, true);
-  writePng(out('u', 'player.png'), u.img);
-  info.player = { w: u.w, h: u.h, walk: u.walk, atk: u.atk, k: scaleFor(u.h, role) };
+// Every faction hero can be the player: facing east, in the player's blue.
+info.heroes = {};
+for (const [fid, [gid]] of Object.entries(MAP)) {
+  const [, role, hue, sat] = PLAYER, u = unitStrip(gid, role, E, hue, sat, true);
+  writePng(out('u', `h_${fid}.png`), u.img);
+  info.heroes[fid] = { w: u.w, h: u.h, walk: u.walk, atk: u.atk, k: scaleFor(u.h, role) };
 }
+fs.rmSync(out('u', 'player.png'), { force: true });
 
 // battlefield: ground, scenery, crystals, remains
 {

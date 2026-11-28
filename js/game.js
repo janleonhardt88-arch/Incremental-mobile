@@ -70,6 +70,80 @@ export const SKILLS = [
   { id: 'frenzy', name: 'Frenzy', icon: '🔥', cd: 30, unlock: 31, desc: 'Double attack speed for 6s' },
 ];
 
+// One hero per faction, chosen for a run. The first is free; the others can be recruited with prisms once their faction's hero is beaten.
+export const START_HERO = 'forge';
+export const HEROES = {
+  forge: { title: 'Bulwark', desc: '+25% health, and 15% of blows are blocked' },
+  grotto: { title: 'Horde Chief', desc: '+35% attack speed, −15% health' },
+  gnaw: { title: 'Twin Fangs', desc: '25% of attacks strike twice' },
+  iron: { title: 'Brute', desc: '+40% damage, −20% attack speed, crits stagger the enemy' },
+  marrow: { title: 'Rise Again', desc: 'A killing blow leaves you at 50% health instead (once every 30s)' },
+  wail: { title: 'Spirit', desc: '30% of blows pass through you' },
+  grove: { title: 'Heartwood', desc: 'Triple regeneration; thorns return 50% of your attack when hit' },
+  march: { title: 'Volley', desc: 'Every 5th attack hits ×4' },
+  blight: { title: 'Rot', desc: 'Attacks stack rot: lasting damage that grows through a fight' },
+  ember: { title: 'Blaze', desc: '+3% damage per kill, up to +60%; lost when you fall back' },
+  sun: { title: 'Scaled Hide', desc: '25% less damage taken, immune to ailments' },
+  thorn: { title: 'Bladedance', desc: '+15% crit chance, +50% crit damage, −25% health' },
+  sky: { title: 'Firepower', desc: 'Skills hit 50% harder and recharge 30% faster' },
+  pact: { title: 'Dread', desc: 'Heal 2% health per hit; +50% attack speed below half health' },
+};
+
+// Boons: after each faction hero falls for the first time in a run, pick one of three. Lost on Shatter.
+export const BOONS = [
+  { id: 'keen', name: 'Keen Edge', max: 99, desc: '+25% damage' },
+  { id: 'stout', name: 'Stout Heart', max: 99, desc: '+25% health' },
+  { id: 'swift', name: 'Swift Hands', max: 5, desc: '+10% attack speed' },
+  { id: 'deadly', name: 'Deadly Aim', max: 5, desc: '+8% crit chance' },
+  { id: 'cruel', name: 'Cruelty', max: 99, desc: '+40% crit damage' },
+  { id: 'greedy', name: 'Shard Hunger', max: 99, desc: '+30% shards' },
+  { id: 'wise', name: 'Hard Lessons', max: 99, desc: '+30% experience' },
+  { id: 'leech', name: 'Blood Price', max: 3, desc: 'Heal 1.5% health per hit' },
+  { id: 'thorns', name: 'Barbed Plate', max: 3, desc: 'When hit, return 60% of your attack' },
+  { id: 'execute', name: 'Mercy Stroke', max: 3, desc: '+60% damage to enemies below 30% health' },
+  { id: 'giant', name: 'Hero Slayer', max: 99, desc: '+50% damage to faction heroes' },
+  { id: 'tapper', name: 'Guiding Hand', max: 3, desc: 'Your taps hit three times harder' },
+  { id: 'echo', name: 'Resonance', max: 3, desc: 'Skills recharge 12% faster' },
+  { id: 'scavenger', name: 'Battlefield Picker', max: 3, desc: '+3% item drop chance' },
+  { id: 'ward', name: 'Shield Wall', max: 4, desc: '+10% chance to block a blow' },
+  { id: 'momentum', name: 'Momentum', max: 2, desc: '+2% damage per kill in a row, up to 25 kills' },
+  { id: 'timekeeper', name: 'Borrowed Time', max: 3, desc: '+5s to defeat faction heroes' },
+  { id: 'ambush', name: 'First Blood', max: 2, desc: 'The first hit on each enemy deals ×5' },
+];
+
+// Veterans: tougher enemies with one special rule; they pay four times as much.
+export const AFFIXES = {
+  armoured: 'Armoured · hits that are not crits deal half',
+  enraged: 'Enraged · attacks faster',
+  regen: 'Regenerating · heals in battle',
+  volatile: 'Volatile · explodes when slain',
+  evasive: 'Evasive · hard to hit',
+};
+// A beaten faction hero can be won over with prisms; each one costs more than the last.
+export const recruitCost = s => Math.ceil(3 * 1.6 ** (s.heroes.length - 1));
+export const MASTERY = [50, 250, 1000, 5000, 25000];
+export const masteryTier = kills => MASTERY.filter(n => kills >= n).length;
+
+// Trophies pay prisms once.
+export const TROPHIES = [
+  { id: 'k100', name: 'Blooded', desc: 'Slay 100 enemies', prisms: 1, test: s => s.stats.kills >= 100 },
+  { id: 'k10k', name: 'Butcher of the Wake', desc: 'Slay 10,000 enemies', prisms: 5, test: s => s.stats.kills >= 1e4 },
+  { id: 'z5', name: 'Past the Dead', desc: 'Reach Zone 5', prisms: 2, test: s => s.stats.maxWave > 40 },
+  { id: 'z10', name: 'Deep March', desc: 'Reach Zone 10', prisms: 5, test: s => s.stats.maxWave > 90 },
+  { id: 'z15', name: 'All Realms Seen', desc: 'Defeat all fourteen factions', prisms: 10, test: s => s.stats.maxWave > 140 },
+  { id: 'z25', name: 'Second Circle', desc: 'Reach Zone 25', prisms: 25, test: s => s.stats.maxWave > 240 },
+  { id: 'p1', name: 'Shardbreaker', desc: 'Shatter the world', prisms: 2, test: s => s.stats.prestiges >= 1 },
+  { id: 'p10', name: 'Unmaker', desc: 'Shatter the world 10 times', prisms: 10, test: s => s.stats.prestiges >= 10 },
+  { id: 'h5', name: 'Warband', desc: 'Win 5 heroes to your side', prisms: 5, test: s => s.heroes.length >= 5 },
+  { id: 'h14', name: 'Every Banner', desc: 'Win all 14 heroes to your side', prisms: 25, test: s => s.heroes.length >= 14 },
+  { id: 'e50', name: 'Veteran Hunter', desc: 'Slay 50 veterans', prisms: 3, test: s => s.stats.elites >= 50 },
+  { id: 'leg', name: 'Primordial', desc: 'Find a legendary item', prisms: 3, test: s => s.stats.legendaries >= 1 },
+  { id: 'm3', name: 'Known Enemy', desc: 'Reach mastery 3 against a faction', prisms: 5, test: s => Object.values(s.fkills).some(n => masteryTier(n) >= 3) },
+  { id: 'r20', name: 'Renowned', desc: 'Reach 20 renown', prisms: 10, test: s => renownOf(s) >= 20 },
+];
+// Renown: every 10 waves of each hero's best run. Each point is +2% damage and health for all heroes.
+export const renownOf = s => Object.values(s.best).reduce((a, w) => a + Math.floor(w / 10), 0);
+
 // Enemy factions of the Shardrealms, in the order the campaign meets them.
 // tpl = sprite template, pal = [body, trim, eye]. cond is inflicted on hit; spirit makes attacks miss.
 export const FACTIONS = [
@@ -106,12 +180,14 @@ export const FACTIONS = [
 for (const f of FACTIONS) {
   const a = ART.factions[f.id];
   f.name = a.name; f.units = a.units.slice(0, 3).map(u => u.n); f.hero = a.units[3].n;
+  HEROES[f.id].name = f.hero; HEROES[f.id].faction = f.name;
 }
 export const CONDS = { burn: 'Burning', poison: 'Poisoned', slow: 'Slowed', weaken: 'Weakened' };
 const ROMAN = ['', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
 const ITEM_PREFIX = ['Chipped', 'Polished', 'Resonant', 'Radiant', 'Primordial'];
 const ITEM_NOUN = { weapon: ['Shardblade', 'Edge', 'Glaive', 'Fang'], armor: ['Carapace', 'Mantle', 'Aegis', 'Shell'], charm: ['Prism', 'Locket', 'Sigil', 'Lens'] };
-export const STAT_LABEL = { atk: 'Attack', hp: 'Health', shards: 'Shards', xp: 'Experience', critDmg: 'Crit Damage' };
+export const STAT_LABEL = { atk: 'Attack', hp: 'Health', shards: 'Shards', xp: 'Experience', critDmg: 'Crit Damage', crit: 'Crit Chance', aspd: 'Attack Speed' };
+const STAT2 = { atk: 0.4, hp: 0.4, shards: 0.3, xp: 0.3, critDmg: 0.2, crit: 0.06, aspd: 0.12 };
 export const SLOT_ICON = { weapon: '🗡️', armor: '🥋', charm: '🔮' };
 
 export const zoneOf = wave => Math.ceil(wave / 10);
@@ -120,7 +196,7 @@ export function zoneName(wave) {
   const cycle = Math.floor((zoneOf(wave) - 1) / FACTIONS.length);
   return factionOf(wave).name + (ROMAN[cycle] ?? ` ${cycle + 1}`);
 }
-const enemyShards = wave => 3 * 1.13 ** (wave - 1);
+const enemyShards = wave => 3 * 1.14 ** (wave - 1);
 
 export function upgradeCost(def, L) { return Math.ceil(def.base * def.growth ** L); }
 export function relicCost(def, L) { return Math.ceil(def.base * def.growth ** L); }
@@ -140,7 +216,9 @@ function newState() {
     cd: { strike: 0, mend: 0, frenzy: 0 },
     cond: { burn: 0, poison: 0, slow: 0, weaken: 0, dot: 0 },
     enemy: null,
-    stats: { maxWave: 1, runMaxWave: 1, kills: 0, prestiges: 0, totalPrisms: 0, playTime: 0, runTime: 0 },
+    hero: START_HERO, heroes: [START_HERO], met: [], best: {}, boons: {}, pendingBoons: 0, boonOffer: null,
+    fkills: {}, trophies: {}, streak: 0, fury: 0, volley: 0, reviveT: 0, fightT: 0,
+    stats: { maxWave: 1, runMaxWave: 1, kills: 0, prestiges: 0, totalPrisms: 0, playTime: 0, runTime: 0, elites: 0, legendaries: 0 },
     rates: { shards: 0, xp: 0 },
     settings: { autoRetry: true, dmgNumbers: true, buyAmount: 1 },
     lastSeen: Date.now(),
@@ -165,41 +243,59 @@ export class Game {
     this.acc = { shards: 0, xp: 0, t: 0 };
     this.recalc();
     if (!this.s.enemy) { this.s.hp = this.st.hp; this.spawn(); }
+    else if (this.s.enemy.mastery == null) this.spawn(); // save from before veterans and mastery
   }
 
   emit(type, data) { this.listener(type, data); }
 
   recalc() {
     const s = this.s, u = s.upgrades, r = s.relics;
-    const g = { atk: 0, hp: 0, shards: 0, xp: 0, critDmg: 0 };
-    for (const it of Object.values(s.gear)) if (it) g[it.stat] += it.val;
-    const lv = 1 + 0.05 * (s.level - 1);
+    const g = { atk: 0, hp: 0, shards: 0, xp: 0, critDmg: 0, crit: 0, aspd: 0 };
+    for (const it of Object.values(s.gear)) if (it) { g[it.stat] += it.val; if (it.stat2) g[it.stat2] += it.val2; }
+    const lv = 1 + 0.05 * (s.level - 1), h = s.hero, B = id => s.boons[id] || 0;
+    const renown = 1 + 0.02 * renownOf(s);
     this.st = {
-      atk: tiered(5, 3, u.weapon) * lv * (1 + g.atk) * (1 + 0.25 * r.might),
-      hp: tiered(100, 40, u.armor) * lv * (1 + g.hp) * (1 + 0.25 * r.vitality),
-      aspd: 1 + 0.02 * u.haste,
-      crit: 0.05 + 0.01 * u.crit,
-      critDmg: 1.5 + 0.1 * u.critdmg + g.critDmg,
-      shardMult: (1 + 0.05 * u.greed) * (1 + g.shards) * (1 + 0.25 * r.fortune),
-      xpMult: (1 + g.xp) * (1 + 0.25 * r.insight),
-      drop: 0.06 + 0.01 * r.luck,
-      bossTime: 30 + 5 * r.hourglass,
+      atk: tiered(5, 3, u.weapon) * lv * (1 + g.atk) * (1 + 0.25 * r.might) * (1 + 0.25 * B('keen')) * renown * (h === 'iron' ? 1.4 : 1),
+      hp: tiered(100, 40, u.armor) * lv * (1 + g.hp) * (1 + 0.25 * r.vitality) * (1 + 0.25 * B('stout')) * renown
+        * (h === 'forge' ? 1.25 : h === 'grotto' ? 0.85 : h === 'thorn' ? 0.75 : 1),
+      aspd: (1 + 0.02 * u.haste) * (1 + g.aspd + 0.1 * B('swift')) * (h === 'grotto' ? 1.35 : h === 'iron' ? 0.8 : 1),
+      crit: 0.05 + 0.01 * u.crit + g.crit + 0.08 * B('deadly') + (h === 'thorn' ? 0.15 : 0),
+      critDmg: 1.5 + 0.1 * u.critdmg + g.critDmg + 0.4 * B('cruel') + (h === 'thorn' ? 0.5 : 0),
+      shardMult: (1 + 0.05 * u.greed) * (1 + g.shards) * (1 + 0.25 * r.fortune) * (1 + 0.3 * B('greedy')),
+      xpMult: (1 + g.xp) * (1 + 0.25 * r.insight) * (1 + 0.3 * B('wise')),
+      drop: 0.06 + 0.01 * r.luck + 0.03 * B('scavenger'),
+      bossTime: 30 + 5 * r.hourglass + 5 * B('timekeeper'),
       offline: 0.5 + 0.1 * r.dreamer,
+      avoid: Math.min(0.6, 0.1 * B('ward') + (h === 'forge' ? 0.15 : h === 'wail' ? 0.3 : 0)),
+      taken: h === 'sun' ? 0.75 : 1,
+      leech: 0.015 * B('leech') + (h === 'pact' ? 0.02 : 0),
+      thorns: 0.6 * B('thorns') + (h === 'grove' ? 0.5 : 0),
+      regen: h === 'grove' ? 0.09 : 0.03,
+      cdr: (h === 'sky' ? 0.7 : 1) * (1 - 0.12 * B('echo')),
+      skillPow: h === 'sky' ? 1.5 : 1,
+      tap: 0.35 * 3 ** B('tapper'),
+      execute: 0.6 * B('execute'), giant: 0.5 * B('giant'), ambush: 4 * B('ambush'), momentum: 0.02 * B('momentum'),
+      renown: renownOf(s),
     };
     if (s.hp > this.st.hp) s.hp = this.st.hp;
   }
 
   spawn() {
     const s = this.s, w = s.wave, boss = w % 10 === 0, f = factionOf(w);
-    const hp = 12 * 1.145 ** (w - 1) * (boss ? 6 : 1) * f.hp;
+    // Veterans appear among the line troops; from the second circle on, faction heroes carry a rule too.
+    const ids = Object.keys(AFFIXES);
+    const elite = (boss ? w > FACTIONS.length * 10 : w > 5 && this.rng() < 0.12) ? ids[Math.floor(this.rng() * ids.length)] : null;
+    const hp = 12 * 1.18 ** (w - 1) * (boss ? 6 : elite ? 2.5 : 1) * f.hp;
     const unit = boss ? 3 : Math.floor(((w - 1) % 10) / 3);
     s.enemy = {
-      wave: w, boss, hp, maxHp: hp, unit,
-      dmg: 3 * 1.14 ** (w - 1) * (boss ? 2 : 1) * f.dmg,
-      interval: f.interval, cond: f.cond || null, spirit: f.spirit || 0,
-      name: boss ? f.hero : f.units[unit],
+      wave: w, boss, hp, maxHp: hp, unit, elite, fresh: true, rot: 0,
+      dmg: 3 * 1.175 ** (w - 1) * (boss ? 2 : 1) * f.dmg,
+      interval: f.interval, cond: f.cond || null, spirit: (f.spirit || 0) + (elite === 'evasive' ? 0.2 : 0),
+      name: boss ? f.hero : (elite ? 'Veteran ' : '') + f.units[unit],
+      mastery: masteryTier(s.fkills[f.id] || 0),
     };
     s.bossT = boss ? this.st.bossTime : 0;
+    s.fightT = 0;
     this.enemyT = 0;
     this.emit('spawn', s.enemy);
   }
@@ -222,34 +318,45 @@ export class Game {
       s.retryT -= d;
       if (s.retryT <= 0) { s.retryT = 0; s.autoAdvance = true; }
     }
-    s.hp = Math.min(st.hp, s.hp + st.hp * 0.03 * d);
+    if (s.reviveT > 0) s.reviveT = Math.max(0, s.reviveT - d);
+    s.hp = Math.min(st.hp, s.hp + st.hp * st.regen * d);
     const c = s.cond;
     if (c.burn > 0 || c.poison > 0) {
       s.hp -= c.dot * d;
-      if (s.hp <= 0) return this.retreat('death');
+      if (s.hp <= 0 && this.fall()) return;
     }
     for (const k in CONDS) if (c[k] > 0) c[k] = Math.max(0, c[k] - d);
 
-    this.heroT += d * st.aspd * (s.frenzy > 0 ? 2 : 1) * (c.slow > 0 ? 0.7 : 1);
+    this.heroT += d * st.aspd * (s.frenzy > 0 ? 2 : 1) * (c.slow > 0 ? 0.7 : 1) * (s.hero === 'pact' && s.hp < st.hp / 2 ? 1.5 : 1);
     while (this.heroT >= 1) { this.heroT -= 1; this.heroHit(1, 'attack'); }
 
-    const e = s.enemy;
+    let e = s.enemy;
+    if (e.rot) { e.hp -= e.rot * 0.08 * st.atk * d; if (e.hp <= 0) { this.kill(); e = s.enemy; } }
+    if (e.elite === 'regen') e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.03 * d);
     this.enemyT += d;
-    if (this.enemyT >= e.interval) {
-      this.enemyT -= e.interval;
-      s.hp -= e.dmg;
-      this.emit('heroHit', { dmg: e.dmg });
-      if (e.cond && this.rng() < 0.5) {
-        c[e.cond] = e.cond === 'poison' ? 5 : 3;
-        if (e.cond === 'burn') c.dot = e.dmg * 0.3;
-        if (e.cond === 'poison') c.dot = e.dmg * 0.2;
+    const interval = e.interval * (e.elite === 'enraged' ? 0.7 : 1) * (e.boss && e.hp < e.maxHp / 2 ? 0.75 : 1);
+    if (this.enemyT >= interval) {
+      this.enemyT -= interval;
+      if (this.rng() < st.avoid) this.emit('block');
+      else {
+        const dmg = e.dmg * st.taken;
+        s.hp -= dmg;
+        this.emit('heroHit', { dmg });
+        if (e.cond && s.hero !== 'sun' && this.rng() < 0.5) {
+          c[e.cond] = e.cond === 'poison' ? 5 : 3;
+          if (e.cond === 'burn') c.dot = e.dmg * 0.3;
+          if (e.cond === 'poison') c.dot = e.dmg * 0.2;
+        }
+        if (s.hp <= 0 && this.fall()) return;
+        if (st.thorns) { e.hp -= st.atk * st.thorns; if (e.hp <= 0) { this.kill(); e = s.enemy; } }
       }
-      if (s.hp <= 0) return this.retreat('death');
     }
+    // a faction hero must fall in time; an ordinary fight that drags on for a minute is broken off too
+    s.fightT += d;
     if (e.boss) {
       s.bossT -= d;
       if (s.bossT <= 0) return this.retreat('timeout');
-    }
+    } else if (s.fightT > 60) return this.retreat('timeout');
 
     this.acc.t += d;
     if (this.acc.t >= 10) {
@@ -261,30 +368,62 @@ export class Game {
   }
 
   heroHit(mult, kind) {
-    const s = this.s, st = this.st;
-    if (kind !== 'skill' && s.enemy.spirit && this.rng() < s.enemy.spirit) return this.emit('miss');
+    const s = this.s, st = this.st, e = s.enemy;
+    if (kind !== 'skill' && e.spirit && this.rng() < e.spirit) return this.emit('miss');
     const crit = this.rng() < st.crit;
-    const dmg = st.atk * mult * (crit ? st.critDmg : 1) * (s.cond.weaken > 0 ? 0.75 : 1);
-    s.enemy.hp -= dmg;
-    this.emit('hit', { dmg, crit, kind });
-    if (s.enemy.hp <= 0) this.kill();
+    let m = mult * (crit ? st.critDmg : 1) * (s.cond.weaken > 0 ? 0.75 : 1) * (1 + 0.05 * e.mastery);
+    if (e.boss) m *= 1 + st.giant;
+    if (e.hp < e.maxHp * 0.3) m *= 1 + st.execute;
+    if (e.fresh) { e.fresh = false; m *= 1 + st.ambush; }
+    m *= 1 + st.momentum * Math.min(25, s.streak);
+    if (s.hero === 'ember') m *= 1 + 0.03 * Math.min(20, s.fury);
+    if (e.elite === 'armoured' && !crit) m *= 0.5;
+    const volley = kind === 'attack' && s.hero === 'march' && ++s.volley % 5 === 0;
+    if (volley) m *= 4;
+    if (kind === 'attack' && s.hero === 'blight') e.rot = Math.min(20, e.rot + 1);
+    if (crit && s.hero === 'iron') this.enemyT = Math.max(0, this.enemyT - 0.5);
+    const dmg = st.atk * m;
+    e.hp -= dmg;
+    if (st.leech) s.hp = Math.min(st.hp, s.hp + st.hp * st.leech);
+    this.emit('hit', { dmg, crit, kind: volley ? 'skill' : kind });
+    if (e.hp <= 0) return this.kill();
+    if (kind === 'attack' && s.hero === 'gnaw' && this.rng() < 0.25) this.heroHit(1, 'twin');
   }
 
-  tap() { this.heroHit(0.35, 'tap'); }
+  tap() { this.heroHit(this.st.tap, 'tap'); }
+
+  // The hero is struck down. Returns true if the fight is over (false: risen again).
+  fall() {
+    const s = this.s;
+    if (s.hero === 'marrow' && s.reviveT <= 0) { s.reviveT = 30; s.hp = this.st.hp * 0.5; this.clearConds(); this.emit('revive'); return false; }
+    this.retreat('death');
+    return true;
+  }
 
   kill() {
-    const s = this.s, st = this.st, e = s.enemy;
-    const shards = enemyShards(e.wave) * (e.boss ? 8 : 1) * st.shardMult;
-    const xp = 4 * 1.12 ** (e.wave - 1) * (e.boss ? 8 : 1) * st.xpMult;
+    const s = this.s, st = this.st, e = s.enemy, f = factionOf(e.wave);
+    const pay = (e.boss ? 8 : e.elite ? 4 : 1) * (1 + 0.05 * e.mastery);
+    const shards = enemyShards(e.wave) * pay * st.shardMult;
+    const xp = 4 * 1.13 ** (e.wave - 1) * pay * st.xpMult;
     s.shards += shards; this.acc.shards += shards; this.acc.xp += xp;
-    s.stats.kills++;
+    s.stats.kills++; s.streak++; s.fury++;
+    if (e.elite && !e.boss) s.stats.elites++;
+    const before = masteryTier(s.fkills[f.id] || 0);
+    s.fkills[f.id] = (s.fkills[f.id] || 0) + 1;
+    if (masteryTier(s.fkills[f.id]) > before) this.emit('mastery', { faction: f, tier: before + 1 });
     this.emit('kill', { shards, boss: e.boss });
     this.gainXp(xp);
-    if (e.boss || this.rng() < st.drop) this.drop(e.wave, e.boss);
+    if (e.boss || this.rng() < (e.elite ? 0.35 : st.drop)) this.drop(e.wave, e.boss);
+    if (e.elite === 'volatile') { const dmg = Math.min(s.hp - 1, e.dmg * 2 * st.taken); if (dmg > 0) { s.hp -= dmg; this.emit('heroHit', { dmg }); } }
     s.hp = Math.min(this.st.hp, s.hp + this.st.hp * 0.05);
+    if (e.boss && !s.met.includes(f.id)) { s.met.push(f.id); if (!s.heroes.includes(f.id)) this.emit('heroMet', HEROES[f.id]); }
     if (s.autoAdvance) {
       s.wave++;
-      if (s.wave > s.stats.runMaxWave) s.stats.runMaxWave = s.wave;
+      if (s.wave > s.stats.runMaxWave) {
+        s.stats.runMaxWave = s.wave;
+        if (s.wave > (s.best[s.hero] || 0)) s.best[s.hero] = s.wave;
+        if (e.boss) { s.pendingBoons++; this.recalc(); this.emit('boon'); }
+      }
       if (s.wave > s.stats.maxWave) {
         s.stats.maxWave = s.wave;
         const sk = SKILLS.find(k => k.unlock === s.wave);
@@ -292,7 +431,47 @@ export class Game {
         if (s.wave === PRESTIGE_WAVE && !s.stats.prestiges) this.emit('prestigeReady');
       }
     }
+    this.checkTrophies();
     this.spawn();
+  }
+
+  checkTrophies() {
+    const s = this.s;
+    for (const t of TROPHIES) {
+      if (s.trophies[t.id] || !t.test(s)) continue;
+      s.trophies[t.id] = 1; s.prisms += t.prisms; s.stats.totalPrisms += t.prisms;
+      this.emit('trophy', t);
+    }
+  }
+
+  // ---- heroes ----
+  recruit(id) {
+    const s = this.s, c = recruitCost(s);
+    if (s.heroes.includes(id) || !s.met.includes(id) || s.prisms < c) return false;
+    s.prisms -= c; s.heroes.push(id);
+    this.checkTrophies();
+    return true;
+  }
+
+  // ---- boons ----
+  boonOffer() {
+    const s = this.s;
+    if (!s.pendingBoons) return null;
+    if (!s.boonOffer) {
+      const pool = BOONS.filter(b => (s.boons[b.id] || 0) < b.max).map(b => b.id);
+      s.boonOffer = [];
+      while (s.boonOffer.length < 3 && pool.length) s.boonOffer.push(pool.splice(Math.floor(this.rng() * pool.length), 1)[0]);
+    }
+    return s.boonOffer.map(id => BOONS.find(b => b.id === id));
+  }
+
+  pickBoon(id) {
+    const s = this.s;
+    if (!this.boonOffer()?.some(b => b.id === id)) return false;
+    s.boons[id] = (s.boons[id] || 0) + 1;
+    s.pendingBoons--; s.boonOffer = null;
+    this.recalc();
+    return true;
   }
 
   gainXp(xp) {
@@ -307,6 +486,7 @@ export class Game {
     const s = this.s;
     s.wave = Math.max(1, s.wave - 1);
     s.autoAdvance = false; s.retryT = 20;
+    s.streak = 0; s.fury = 0;
     s.hp = this.st.hp;
     this.clearConds();
     this.heroT = 0;
@@ -323,9 +503,9 @@ export class Game {
   cast(id) {
     const s = this.s, def = SKILLS.find(k => k.id === id);
     if (s.cd[id] > 0 || !this.skillUnlocked(id)) return false;
-    s.cd[id] = def.cd;
+    s.cd[id] = def.cd * this.st.cdr;
     this.emit('cast', def);
-    if (id === 'strike') this.heroHit(8, 'skill');
+    if (id === 'strike') this.heroHit(8 * this.st.skillPow, 'skill');
     else if (id === 'mend') { s.hp = Math.min(this.st.hp, s.hp + this.st.hp * 0.5); this.clearConds(); }
     else if (id === 'frenzy') s.frenzy = 6;
     return true;
@@ -372,6 +552,12 @@ export class Game {
       name: `${ITEM_PREFIX[rarity]} ${nouns[Math.floor(this.rng() * nouns.length)]}`,
       sell: Math.ceil(enemyShards(wave) * 10 * R.mult),
     };
+    if (rarity >= 2) {
+      const pool = Object.keys(STAT2).filter(k => k !== stat);
+      item.stat2 = pool[Math.floor(this.rng() * pool.length)];
+      item.val2 = Math.round((0.1 + 0.03 * zone) * R.mult * STAT2[item.stat2] * 1000) / 1000;
+    }
+    if (rarity === 4) s.stats.legendaries++;
     if (rarity < s.autoSalvage || s.bag.length >= BAG_SIZE) {
       s.shards += item.sell * this.st.shardMult;
       this.emit('salvaged', item);
@@ -409,10 +595,14 @@ export class Game {
   }
 
   // ---- prestige ----
-  prestige() {
+  prestige(hero) {
     const s = this.s, gain = prismsFor(s.stats.runMaxWave);
     if (!gain) return 0;
     s.prisms += gain; s.stats.totalPrisms += gain; s.stats.prestiges++;
+    if (s.heroes.includes(hero)) s.hero = hero;
+    s.boons = {}; s.pendingBoons = 0; s.boonOffer = null;
+    s.streak = 0; s.fury = 0; s.volley = 0; s.reviveT = 0;
+    this.checkTrophies();
     s.shards = 0; s.level = 1; s.xp = 0; s.wave = 1;
     for (const k in s.upgrades) s.upgrades[k] = 0;
     for (const k in s.cd) s.cd[k] = 0;

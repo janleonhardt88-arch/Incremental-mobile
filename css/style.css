@@ -163,3 +163,23 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 
 @media (max-height: 640px) { #scene { height: 180px; } .sprite { height: 104px; } .emblem { width: 32px; height: 32px; } }
 @media (prefers-reduced-motion: reduce) { .sprite, .spr, #bg .glow { animation: none !important; } }
+
+/* heroes, boons, veterans, mastery, trophies */
+#boonBtn { margin: 0; animation: pulse 1.6s ease-in-out infinite; }
+.enemy.elite .ename { color: #e8c45a; }
+.row .emblem { flex: none; }
+.row.dimmed { opacity: .55; } .row.dimmed .emblem { filter: grayscale(1) brightness(.7); }
+.row.done .tag { color: #8fbf6a; }
+.row.boon { width: 100%; text-align: left; color: inherit; }
+.row.boon:active { transform: translateY(2px); }
+.tag { flex: none; font: 700 10px ui-monospace, monospace; text-transform: uppercase; letter-spacing: .5px; color: var(--gold); }
+.herocard .emblem { width: 52px; height: 52px; }
+.pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.pick button { padding: 3px; border: 2px solid var(--goldlo); background: #121214; opacity: .6; }
+.pick button.on { border-color: var(--shard); opacity: 1; box-shadow: 0 0 10px #7df9ff55; }
+.mastery { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.mastery div { display: flex; flex-direction: column; align-items: center; padding: 4px 0; background: var(--slate); border: 1px solid var(--goldlo); }
+.mastery .emblem { width: 30px; height: 30px; } .mastery b { font: 17px/1 var(--title); color: #d9c58c; } .mastery small { font-size: 9px; color: var(--dim); }
+.mastery .dimmed { opacity: .45; }
+.toast .emblem { width: 22px; height: 22px; vertical-align: middle; }
+#tab-hero .line { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0 6px; }
