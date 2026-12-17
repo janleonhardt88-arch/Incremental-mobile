@@ -2,6 +2,7 @@ import {
   Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, TIER_SIZE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
   CONDS, HEROES, BOONS, STANCES, BOSS_MOVES, MOVE_TEXT, SETS, SLOTS, OATHS, OATH_WAVE, setCounts, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
+import { landscapes } from './landscape.js';
 import { ART } from './art.js';
 
 const $ = q => document.querySelector(q);
@@ -18,10 +19,6 @@ const save = () => { try { localStorage.setItem(SAVE_KEY, game.serialize()); } c
 // ---------- sprites (real Shardrealms art, imported by tools/import-art.cjs) ----------
 const SH = '<i class="cur"></i>', PR = '<i class="cur pr"></i>';
 const em = x => `<span class="em">${x}</span>`;
-function rng32(a) {
-  return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-
 // Game icons standing in for upgrades, relics and skills.
 const ICON = {
   weapon: 'w1', armor: 'a1', haste: 'spell_sky', crit: 'spell_mrk', critdmg: 'spell_eis', greed: 'harv',
@@ -63,25 +60,13 @@ function attack(box) {
   play(s, [...frames, frames[frames.length - 1]], 90);
 }
 
-// Ashen battlefield seen from above: real ground, dead trees, ruins, bones, and crystals as the only light.
-const FAR = ['dead1', 'dead2', 'dead3', 'ruin1', 'ruin2', 'ruin3', 'rock2', 'rock3', 'carcass', 'dead1', 'dead3'];
-const NEAR = ['bones1', 'bones2', 'stones', 'stump', 'rock1'];
-function buildScene(zone) {
-  const r = rng32(zone * 31 + 5), items = [];
-  const put = (name, x, bottom, cls = '') => items.push({ bottom, html: `<img class="${cls}" src="art/bg/${name}.png" alt="" style="left:${x}%;bottom:${bottom}%;width:${ART.props[name][0]}px">` });
-  const used = new Set();
-  for (let i = 0; i < 5; i++) {
-    let name; do name = FAR[Math.floor(r() * FAR.length)]; while (used.has(name));
-    used.add(name);
-    put(name, 4 + i * 19 + r() * 10, 60 + r() * 16);
-  }
-  // the fighters stand left and right, so loose debris and the crystals keep to the middle and the far edge
-  for (let i = 0; i < 4; i++) put(NEAR[Math.floor(r() * NEAR.length)], 38 + r() * 24, 3 + r() * 40);
-  put('crystal1', 42 + r() * 16, 28 + r() * 24, 'glow');
-  put('crystal2', 10 + r() * 80, 66 + r() * 10, 'glow');
-  items.sort((a, b) => b.bottom - a.bottom);
-  dom.bg.style.backgroundImage = `url(art/bg/ground${zone % 4}.png)`;
-  dom.bg.innerHTML = items.map(i => i.html).join('');
+function buildScene(id) {
+  const [tile, haze, props] = landscapes[id];
+  dom.bg.style.backgroundImage = `url(art/bg/ground${tile}.png)`;
+  dom.bg.style.setProperty('--haze', haze);
+  dom.bg.innerHTML = [...props].sort((a,b) => b[2] - a[2]).map(([name,x,y,w]) =>
+    `<img class="${name.startsWith('crystal') ? 'glow' : ''}" src="art/bg/${name}.png" alt="" style="left:${x}%;bottom:${y}%;width:${w}%">`
+  ).join('');
 }
 
 // Effects from the game: a strip of frames played once over a fighter.
@@ -244,7 +229,7 @@ function drawEnemy() {
   setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
   walk();
   dom.enemyUnit.classList.toggle('elite', !!e.elite);
-  if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(shownZone); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
+  if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(f.id); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
   dom.enemyUnit.classList.toggle('boss', e.boss);
   pulse(dom.enemySprite, 'in');
   dom.enemySprite.classList.remove('hit');

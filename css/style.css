@@ -57,8 +57,8 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #scene { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 226px; padding: 0 18px 8px; overflow: hidden; }
 #bg, #debris, #fx { position: absolute; inset: 0; pointer-events: none; }
 #bg { image-rendering: pixelated; background-size: 189px 159px; filter: brightness(1.35) saturate(.9); }
-#bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, #000a, #0003 30%, #0000 55%); }
-#bg img { position: absolute; transform: translateX(-50%); image-rendering: pixelated; filter: brightness(.7); }
+#bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(175deg, var(--haze), transparent 49%), linear-gradient(#0005, transparent 56%, #100e1144); }
+#bg img { position: absolute; transform: translateX(-50%); image-rendering: pixelated; filter: brightness(.82) drop-shadow(3px 3px #100e1144); }
 #bg img.glow { filter: drop-shadow(0 0 6px #7df9ffaa); animation: pulse 3.2s ease-in-out infinite; }
 @keyframes pulse { 50% { filter: drop-shadow(0 0 2px #7df9ff66) brightness(.85); } }
 .rem { position: absolute; width: 64px; height: 32px; image-rendering: pixelated; opacity: .9; }
@@ -66,11 +66,14 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .spr.corpse { transition: opacity 1s; } .spr.corpse.gone { opacity: 0; }
 .unit { position: relative; width: 44%; display: flex; flex-direction: column; align-items: center; }
 .sprite { position: relative; width: 100%; height: 132px; }
+.unit.enemy { bottom: 24px; }
 .unit .bar { width: 100%; margin-top: 4px; }
 .ename { font: 17px/1 var(--title); letter-spacing: .3px; color: var(--text); text-align: center; min-height: 16px; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
-.trait { font-size: 10px; color: var(--dim); text-align: center; min-height: 14px; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
+.trait { font-size: 11px; color: #e2d8c3; text-align: center; min-height: 14px; white-space: nowrap; text-shadow: 1px 1px 0 #000; }
 .conds { color: #e0584d; font-size: 15px; }
-.enemy.boss .ename { color: var(--amber); }
+.enemy.boss .ename { color: #f0cd76; }
+.enemy .ename, .enemy .trait { background: #100e11bd; padding: 1px 5px; max-width: 120%; overflow: hidden; text-overflow: ellipsis; }
+.enemy .trait { font-size: clamp(10px, 3vw, 12px); }
 #heroSprite.lunge { animation: lunge .22s steps(4); }
 #enemySprite.hit { animation: shake .18s steps(3); }
 #enemySprite.in { animation: popin .25s steps(4); }
@@ -174,7 +177,7 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .sheet textarea { width: 100%; height: 90px; background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 8px; font: 11px monospace; user-select: text; -webkit-user-select: text; }
 .sheet .line { display: flex; justify-content: space-between; padding: 3px 0; } .sheet .line b { color: var(--good); }
 
-@media (max-height: 640px) { #scene { height: 180px; } .sprite { height: 104px; } .emblem { width: 32px; height: 32px; } }
+@media (max-height: 640px) { #scene { height: 180px; } .sprite { height: 104px; } .unit.enemy { bottom: 13px; } .emblem { width: 32px; height: 32px; } }
 @media (prefers-reduced-motion: reduce) { .sprite, .spr, #bg .glow { animation: none !important; } }
 
 /* heroes, boons, veterans, mastery, trophies */
