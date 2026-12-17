@@ -78,3 +78,52 @@ paint('bg/slag', 67, 33, c => {
     c.pop();
   }
 });
+
+// Weapon profiles, shield rims and pendants in FACTIONS order. Coordinates on a 32px grid.
+const designs = [
+  ['olive',  '11 21 9 10 5 7 9 3 21 3 26 9 21 13 17 10 17 21', '4 7 11 8 16 3 21 8 28 7 26 18 16 29 6 18'],
+  ['hide',   '13 22 6 15 13 17 16 8 25 2 21 14 17 22', '5 3 13 9 19 9 27 3 26 16 23 25 16 29 9 25 6 16'],
+  ['rust',   '12 21 10 12 4 14 4 4 13 6 16 2 19 6 29 4 27 16 19 12 17 21', '4 5 11 7 16 2 21 7 28 5 26 25 16 28 6 25'],
+  ['bone',   '12 21 8 10 4 15 5 7 13 4 17 2 23 8 24 13 18 10 17 21', '6 4 26 4 29 13 22 21 20 28 12 28 10 21 3 13'],
+  ['violet', '13 21 11 10 6 4 18 6 25 12 26 19 18 11 17 21', '4 4 16 9 28 4 23 22 16 30 9 22'],
+  ['olive',  '13 22 6 11 7 5 13 14 16 2 18 12 25 6 19 19', '4 11 8 3 16 6 24 3 28 11 22 24 16 29 10 24'],
+  ['blue',   '13 22 12 7 16 2 20 7 17 22', '4 5 28 5 28 19 16 29 4 19'],
+  ['olive',  '12 22 11 15 5 13 4 8 10 5 15 8 21 3 26 6 25 14 18 16 17 22', '4 9 11 4 21 4 28 9 29 18 22 26 10 26 3 18'],
+  ['rust',   '12 22 5 16 9 10 9 4 15 10 18 2 24 10 18 18 17 22', '3 6 11 11 16 2 21 11 29 6 23 23 16 29 9 23'],
+  ['brass',  '13 22 5 12 9 6 13 9 16 2 20 9 25 6 27 12 17 22', '3 10 10 9 10 3 22 3 22 9 29 10 24 22 16 29 8 22'],
+  ['blood',  '12 22 6 10 12 13 10 3 16 7 23 2 20 12 26 8 17 22', '3 2 14 8 18 8 29 2 24 20 21 17 16 29 11 17 8 20'],
+  ['steel',  '12 22 10 14 5 12 5 6 10 9 11 4 24 4 25 12 18 14 17 22', '3 8 12 8 16 3 20 8 29 8 28 17 23 17 16 28 9 17 4 17'],
+  ['blood',  '12 22 8 13 12 14 11 7 16 2 21 7 19 14 24 12 17 22', '4 3 16 7 28 3 26 23 21 21 16 29 11 21 6 23'],
+  ['brass',  '12 22 12 12 3 13 3 5 12 5 15 2 18 5 28 5 28 13 18 12 17 22', '4 8 16 2 28 8 28 22 16 29 4 22'],
+];
+const points = str => str.match(/\d+ \d+/g).map(pair => pair.split(' ').map(Number));
+paint('ic/sets', 32 * designs.length, 96, c => {
+  designs.forEach(([metal, blade, shield], i) => {
+    const enamel = ramp(metal).at(-1), rim = i%2 ? gold[4] : steel[5];
+    c.push(i*32,0);
+    c.line(15,13,15,29,4,wood[3]);
+    c.poly(points(blade),steel[3],{grad:[steel[5],steel[1]]});
+    c.poly([[14,9],[17,6],[16,21],[14,21]],steel[4]);
+    c.line(10,21,20,21,3,gold[2]); c.line(10,20,20,20,1,rim);
+    c.ellipse(15,21,2.4,2.4,enamel); c.ellipse(15,28,3,1.7,rim);
+    c.push(0,32);
+    const shape=points(shield);
+    c.poly(shape,rim,{grad:[rim,gold[1]]});
+    c.poly(shape.map(([x,y])=>[16+(x-16)*.79,15+(y-15)*.79]),steel[1]);
+    c.poly([[9,11],[16,7],[23,11],[20,19],[16,24],[12,19]],enamel);
+    c.line(16,7,16,23,2,steel[2]);
+    for (const x of [10,22]) c.ellipse(x,13,1.5,1.5,bone[3]);
+    c.ellipse(16,14,4,4,rim); c.ellipse(16,14,2,2,iron[2]);
+    c.push(0,32);
+    for(const d of [-1,1]) for(let j=0;j<8;j++) c.ellipse(16+d*(10-j*1.35),3+j*1.45,1.5,1.4,j%2 ? gold[2] : rim);
+    const teeth=3+i;
+    const ring=Array.from({length:teeth*2},(_,j)=>{
+      const a=j*Math.PI/teeth, r=j%2 ? 6 : 10;
+      return [16+Math.sin(a)*r,19+Math.cos(a)*r];
+    });
+    c.poly(ring,rim);
+    c.ellipse(16,19,6,6,gold[1]); c.ellipse(16,19,4.5,4.5,enamel);
+    c.ellipse(15,17,1.4,1.4,bone[4]);
+    c.pop(); c.pop(); c.pop();
+  });
+});

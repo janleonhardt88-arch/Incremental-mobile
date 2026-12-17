@@ -215,6 +215,10 @@ const dom = {
   stances: $('#stances'), tip: $('#tip'), tipTxt: $('#tipTxt'), tipBtn: $('#tipBtn'),
 };
 const emb = id => `<img class="emblem" src="art/em/${id}.png" alt="">`;
+function figure(id, size = 54) {
+  const { w, h } = ART.heroes[id], k = Math.min(size/w, size/h);
+  return `<span class="figure" style="width:${size}px;height:${size}px"><i class="spr" style="width:${w}px;height:${h}px;--k:${k};background-image:url(art/u/h_${id}.png)"></i></span>`;
+}
 function drawHero() {
   setSprite(dom.heroSprite, `h_${game.s.hero}`, ART.heroes[game.s.hero]);
   dom.navHero.src = `art/em/${game.s.hero}.png`;
@@ -288,7 +292,7 @@ function bind() {
         if (activeTab !== 'gear') newItems++;
         gearDirty = true;
         tip('drop');
-        if (d.rarity >= 1) toast(`${ic(d.slot)} <span style="color:${R.color}">${d.name}</span> found`);
+        if (d.rarity >= 1) toast(`${gearIcon(d)} <span style="color:${R.color}">${d.name}</span> found`);
         break;
       }
       case 'level': toast(`Level ${d}`); fx('levelup', dom.heroSprite, 3); sfx('u_levelup', 0.35); break;
@@ -440,9 +444,28 @@ function renderUpgrades() {
 const pc = v => (v < 0.1 ? `${(v * 100).toFixed(1)}%` : pct(v));
 const statText = it => `+${pc(it.val)} ${STAT_LABEL[it.stat]}` + (it.stat2 ? `<br>+${pc(it.val2)} ${STAT_LABEL[it.stat2]}` : '');
 
+function gearIcon(it) {
+  const column = FACTIONS.findIndex(f => f.id === it.set);
+  if (column < 0) return ic(it.slot); // pre-set saves
+  const row = ['weapon', 'armor', 'charm'].indexOf(it.slot);
+  return `<i class="gear-art" style="background-position:${-32*column}px ${-32*row}px"></i>`;
+}
+
+function setChanges(it) {
+  const gear = game.s.gear, before = setCounts(gear), after = setCounts({ ...gear, [it.slot]: it });
+  const result = [];
+  for (const f of FACTIONS) {
+    for (const threshold of [2,3]) {
+      const was = before[f.id] >= threshold, now = after[f.id] >= threshold;
+      if (was !== now) result.push(`<p class="delta ${now ? 'gain' : 'loss'}">${now ? 'Gain' : 'Lose'} · ${f.name} (${threshold}) · ${SETS[f.id].txt[threshold-2]}</p>`);
+    }
+  }
+  return result.join('');
+}
+
 function itemTile(it, slotName) {
   if (!it) return el('div', 'item empty', `${slotName ? ic(slotName) : ''}${slotName ? `<em>${slotName}</em>` : ''}`);
-  const t = el('button', 'item', `${ic(it.slot)}<small>+${pct(it.val)}</small>${it.set ? `<img class="emblem mini" src="art/em/${it.set}.png" alt="">` : ''}`);
+  const t = el('button', 'item', `${gearIcon(it)}<small>+${pct(it.val)}</small>${it.set ? `<img class="emblem mini" src="art/em/${it.set}.png" alt="">` : ''}`);
   t.style.setProperty('--rc', RARITIES[it.rarity].color);
   return t;
 }
@@ -457,9 +480,9 @@ function showItem(it, equipped) {
   const R = RARITIES[it.rarity], cur = game.s.gear[it.slot];
   let cmp = '';
   if (!equipped && cur) cmp = `<div class="line"><span>Equipped</span><span>${cur.name}<br>${statText(cur)}</span></div>`;
-  const html = `<h2 style="color:${R.color}">${ic(it.slot)} ${it.name}</h2>
+  const html = `<h2 style="color:${R.color}">${gearIcon(it)} ${it.name}</h2>
     <p>${R.name} ${it.slot} · Zone ${it.zone}</p>
-    <div class="line"><span>Bonus</span><b>${statText(it)}</b></div>${cmp}${setInfo(it)}`;
+    <div class="line"><span>Bonus</span><b>${statText(it)}</b></div>${cmp}${setInfo(it)}${equipped ? '' : setChanges(it)}`;
   if (equipped) return modal(html, [{ label: 'Close', cls: 'ghost' }]);
   modal(html, [
     { label: `Salvage<small>+${fmt(it.sell * game.st.shardMult)} ${SH}</small>`, cls: 'ghost', fn: () => { game.salvage(it.id); gearDirty = true; } },
@@ -524,7 +547,7 @@ function buildShatter() {
       $('#heroPick').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === next));
       $('#heroPickTxt').innerHTML = `<b>${HEROES[next].name}</b> · ${HEROES[next].title}: ${HEROES[next].desc}`;
     };
-    for (const id of game.s.heroes) { const b = el('button', '', emb(id)); b.dataset.id = id; b.onclick = () => { next = id; paint(); }; $('#heroPick').append(b); }
+    for (const id of game.s.heroes) { const b = el('button', '', figure(id)); b.dataset.id = id; b.setAttribute('aria-label', HEROES[id].name); b.onclick = () => { next = id; paint(); }; $('#heroPick').append(b); }
     paint();
     if (game.s.stats.maxWave >= OATH_WAVE) {
       const box = $('#oathPick');
@@ -583,7 +606,7 @@ function renderHero() {
   if (key === heroKey) return;
   heroKey = key;
   const tab = $('#tab-hero'), h = HEROES[s.hero], top = $('#panel').scrollTop;
-  tab.innerHTML = `<div class="row herocard">${emb(s.hero)}<div class="info"><div class="nm">${h.name}<small>${h.faction}</small></div><div class="fx"><b>${h.title}</b> · ${h.desc}</div></div></div>
+  tab.innerHTML = `<div class="row herocard">${figure(s.hero, 58)}<div class="info"><div class="nm">${h.name}<small>${h.faction}</small></div><div class="fx"><b>${h.title}</b> · ${h.desc}</div></div></div>
     <div class="line"><span>Renown ${game.st.renown}</span><b>+${game.st.renown * 2}% damage and health</b></div>
     <p>Every 10 waves of each hero's best run is one renown, so every hero you take far makes all of them stronger.</p>
     <h3>Boons of this run</h3>`;
@@ -613,7 +636,7 @@ function renderHero() {
   tab.append(el('p', '', 'Defeat a faction hero, then win them over with prisms. You choose who leads when you shatter the world.'));
   for (const f of FACTIONS) {
     const d = HEROES[f.id], own = s.heroes.includes(f.id), met = s.met.includes(f.id);
-    const row = el('div', `row ${own ? '' : 'dimmed'}`, `${emb(f.id)}<div class="info"><div class="nm">${own || met ? d.name : '???'}<small>${f.name}</small></div><div class="fx">${own || met ? `<b>${d.title}</b> · ${d.desc}` : 'Defeat the hero of this faction first'}</div></div>`);
+    const row = el('div', `row ${own ? '' : 'dimmed'}`, `${own || met ? figure(f.id, 46) : emb(f.id)}<div class="info"><div class="nm">${own || met ? d.name : '???'}<small>${f.name}</small></div><div class="fx">${own || met ? `<b>${d.title}</b> · ${d.desc}` : 'Defeat the hero of this faction first'}</div></div>`);
     if (own) row.append(el('span', 'tag', f.id === s.hero ? 'Leading' : s.best[f.id] ? `Wave ${s.best[f.id]}` : 'Ready'));
     else if (met) { const b = el('button', 'btn shard', `${fmt(cost)} ${PR}`); b.disabled = s.prisms < cost; b.onclick = () => { if (game.recruit(f.id)) toast(`${emb(f.id)} ${d.name} joins you`); }; row.append(b); }
     tab.append(row);
@@ -793,8 +816,23 @@ function restart(data) {
 function offline(seconds) {
   const r = game.applyOffline(seconds);
   if (r.shards <= 0 && !r.levels && !(r.field > 0)) return;
-  modal(`<h2>Welcome back</h2><p>You were away for ${fmtTime(r.seconds)}${r.capped ? ` (gains cap at ${fmtTime(r.counted)})` : ''}. Your hero kept fighting at ${pct(game.st.offline)} efficiency.</p>
-    <div class="line"><span>Shards</span><b>+${fmt(r.shards)} ${SH}</b></div>${r.field > 0 ? `<div class="line"><span>Crystal field</span><b>+${fmt(r.field)} ${SH} to collect</b></div>` : ''}${r.levels ? `<div class="line"><span>Levels</span><b>+${r.levels}</b></div>` : ''}`, [{ label: 'Collect' }]);
+  // applyOffline has already credited combat. The field includes any unclaimed earlier harvest.
+  const field = game.s.field, fullness = game.st.fieldCap ? field/game.st.fieldCap : 0;
+  const crystals = Array.from({length: 8}, (_, i) =>
+    `<img src="art/bg/crystal${1+i%2}.png" alt="" style="height:${Math.round((27+(i*17)%19)*Math.min(1, .2+fullness*1.6))}px;opacity:${i < fullness * 8 ? 1 : .22}">`
+  ).join('');
+  modal(`<h2>Field report · ${fmtTime(r.seconds)} away</h2>
+    <div class="report">${figure(game.s.hero, 74)}<div><strong>+${fmt(r.shards)} ${SH}</strong>
+    <div>${HEROES[game.s.hero].name} · ${pct(game.st.offline)} efficiency</div>
+    ${r.levels ? `+${r.levels} hero levels` : ''}${r.capped ? `<p>Battle gains capped at ${fmtTime(r.counted)}</p>` : ''}</div></div>
+    ${field > 0 ? `<div class="harvest">${crystals}</div>
+    <div class="line"><span>Crystal field · ${pct(fullness)}</span><b>${fmt(field)} ${SH}</b></div>
+    <p>${r.field > 0 ? `+${fmt(r.field)} grown while away` : 'Field ready to harvest'}</p>` : ''}`,
+    [{ label: 'Collect all', cls: 'shard', fn: () => {
+      game.collectField();
+      save();
+      sfx('u_cashup', .32);
+    } }]);
 }
 
 buildAll();
