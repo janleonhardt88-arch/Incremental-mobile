@@ -16,6 +16,20 @@ The hero reference is a square contact sheet of the first frame from each `art/u
 - FT07 restricts the light to the fracture and emerging prism.
 - UI03 keeps gold trim off labels and separates selection from focus.
 
+## Phone checks
+
+Local browser screenshots use staged game saves. The two cinematic shots freeze the game's CSS animations to inspect the fracture and rebirth.
+
+| Screen | Width in CSS pixels |
+| --- | --- |
+| [Grotto Folk](preview/painted/grotto.png) | 375 |
+| [Gnawing Swarm](preview/painted/gnaw.png) | 360 |
+| [Ironhewers](preview/painted/iron.png) and [small display](preview/painted/compact-iron.png) | 390 and 320 |
+| [Marrow Legion](preview/painted/marrow.png) | 412 |
+| [Hero and boss warning](preview/painted/hero.png) | 375 |
+| [Equipment](preview/painted/gear.png) | 390 |
+| [Shatter](preview/painted/shatter.png), [fracture](preview/painted/fracture.png) and [rebirth](preview/painted/prism.png) | 375 |
+
 ## Image prompts
 
 ### 1. First four armies and Shatter
