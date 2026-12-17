@@ -95,6 +95,7 @@ export const STANCES = {
 };
 
 // Every faction hero winds up a signature move every few seconds. Shard Strike during the wind-up breaks it.
+export const WINDUP_SECONDS = 2.5;
 export const BOSS_MOVES = {
   grotto: { name: 'Call the Horde', type: 'haste' }, gnaw: { name: 'Feeding Frenzy', type: 'haste' }, thorn: { name: 'Blade Storm', type: 'haste' },
   iron: { name: 'Crushing Blow', type: 'heavy' }, march: { name: 'Full Volley', type: 'heavy' }, sky: { name: 'Broadside', type: 'heavy' }, forge: { name: 'Judgement', type: 'heavy' },
@@ -427,7 +428,7 @@ export class Game {
     }
     if (e.boss) {
       if (e.wind > 0) { e.wind -= d; if (e.wind <= 0 && this.bossMove(e)) return; }
-      else if ((e.moveT -= d) <= 0) { e.moveT = 7; e.wind = 2.5; this.emit('windup', BOSS_MOVES[factionOf(e.wave).id]); }
+      else if ((e.moveT -= d) <= 0) { e.moveT = 7; e.wind = WINDUP_SECONDS; this.emit('windup', BOSS_MOVES[factionOf(e.wave).id]); }
     }
     // a faction hero must fall in time; an ordinary fight that drags on for a minute is broken off too
     s.fightT += d;

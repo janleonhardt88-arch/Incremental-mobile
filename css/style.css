@@ -55,6 +55,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .chip.off { border-color: var(--line); color: var(--steel); }
 
 #scene { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 226px; padding: 0 18px 8px; overflow: hidden; }
+#fx { z-index: 2; }
 #bg, #debris, #fx { position: absolute; inset: 0; pointer-events: none; }
 #bg { image-rendering: pixelated; background-size: 189px 159px; filter: brightness(1.35) saturate(.9); }
 #bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(175deg, var(--haze), transparent 49%), linear-gradient(#0005, transparent 56%, #100e1144); }
@@ -206,7 +207,67 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 #stances button.on { color: #f0e6c8; border-color: var(--gold); box-shadow: inset 0 0 10px #a88a4a44; }
 #stances button:disabled:not(.on) { opacity: .45; }
 #skills { border-top: 0; box-shadow: none; }
-.enemy.windup .trait { color: #ff7a5c; font-weight: 700; animation: pulse 0.5s steps(2) infinite; }
+.enemy.windup .trait { visibility: hidden; }
+#warning {
+  position: absolute; top: 5px; left: 50%; transform: translateX(-50%); z-index: 3;
+  background: #300e0cf5; color: #ffbc9b; border: 1px solid var(--bad);
+  white-space: nowrap; padding: 3px 12px; font: bold 13px/16px ui-monospace, monospace;
+  pointer-events: none; font-variant-numeric: tabular-nums;
+}
+#rune {
+  position: absolute; bottom: 6px; width: min(96%, 134px); height: 45px;
+  pointer-events: none; visibility: hidden; filter: drop-shadow(0 1px 3px #8f120d);
+}
+.windup #rune { visibility: visible; }
+#rune::before, #rune::after { content: ''; position: absolute; inset: 0; }
+#rune::before {
+  border-radius: 50%; background: conic-gradient(#ff9364 var(--charge), #7c221a 0);
+  mask: radial-gradient(ellipse closest-side, #0000 66%, #000 68% 72%, #0000 74% 83%, #000 85%);
+}
+#rune::after {
+  inset: 6% 3%; background: #f65e39;
+  clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%, 0 50%, 6% 50%, 50% 92%, 94% 50%, 50% 8%, 6% 50%);
+}
+.fragment { position: absolute; width: 5px; height: 11px; background: #ff8c56; animation: splinter .36s steps(6) forwards; }
+@keyframes splinter {
+  from { transform: rotate(var(--turn)); }
+  to { transform: translate(var(--dx),var(--dy)) rotate(170deg); opacity: 0; }
+}
+.skill.counter { border-color: #ebc87c; }
+.skill.counter::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(#ffe098 0 0) top left, linear-gradient(#ffe098 0 0) top right,
+    linear-gradient(#ffe098 0 0) bottom left, linear-gradient(#ffe098 0 0) bottom right;
+  background-size: 13px 10px; background-repeat: no-repeat;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude; padding: 3px;
+}
+
+/* Live strip. Keep the timer, the warning and all actionable skills in reach. */
+.compact #warning { top: 3px; }
+#battle:not(.compact) #warning { left: 5px; transform: none; max-width: 52%; font-size: clamp(10px, 3vw, 13px); padding-inline: 5px; }
+.compact .zone-row { padding-block: 3px; }
+.compact .zone-row .emblem { width: 30px; height: 30px; }
+.compact .zone-name { font-size: 17px; }
+.compact .pips { margin-top: 2px; }
+.compact #scene { height: 84px; padding: 0 10px 3px; }
+.compact #bg { opacity: .48; }
+.compact .unit { bottom: 0; width: 47%; }
+.compact .sprite { height: 60px; }
+.compact .spr { transform: translateX(-50%) scale(calc(var(--k) * .48)); }
+.compact .hero .sprite { right: 24%; }
+.compact .enemy .sprite { left: 24%; }
+.compact .unit .ename { position: absolute; bottom: 20px; font-size: 14px; max-width: 70%; }
+.compact .hero .ename { right: 0; }
+.compact .enemy .ename { left: 0; }
+.compact .trait, .compact .rem { display: none; }
+.compact #rune { width: 46%; right: 3%; height: 25px; bottom: 10px; }
+.compact #skills { padding-block: 4px; }
+.compact .skill { height: 40px; }
+.compact .skill .pic { width: 28px; height: 21px; }
+.compact #stances { padding-top: 3px; }
+.compact .dmg { font-size: 12px; }
+.compact .fxs { scale: .55; }
 .zone-name { cursor: pointer; }
 .row.field .bar { height: 8px; margin: 4px 0 3px; background: #0a0a0c; border: 1px solid #000; }
 .row.field .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--goldlo), var(--gold)); }

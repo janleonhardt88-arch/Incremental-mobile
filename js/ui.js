@@ -1,6 +1,6 @@
 import {
   Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, TIER_SIZE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
-  CONDS, HEROES, BOONS, STANCES, BOSS_MOVES, MOVE_TEXT, SETS, SLOTS, OATHS, OATH_WAVE, setCounts, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
+  CONDS, HEROES, BOONS, STANCES, WINDUP_SECONDS, BOSS_MOVES, MOVE_TEXT, SETS, SLOTS, OATHS, OATH_WAVE, setCounts, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
 import { landscapes } from './landscape.js';
 import { ART } from './art.js';
@@ -131,6 +131,7 @@ function showTip() {
 // ---------- static DOM ----------
 const dom = {
   shards: $('#shards'), shardRate: $('#shardRate'), prisms: $('#prisms'), level: $('#level'), xpBar: $('#xpBar'),
+  battle: $('#battle'), warning: $('#warning'), rune: $('#rune'),
   zone: $('#zoneName'), pips: $('#pips'), advance: $('#advance'), bossBar: $('#bossBar'),
   heroSprite: $('#heroSprite'), heroHp: $('#heroHp'), heroHpTxt: $('#heroHpTxt'),
   enemyUnit: $('#enemyUnit'), enemySprite: $('#enemySprite'), enemyName: $('#enemyName'), enemyHp: $('#enemyHp'), enemyHpTxt: $('#enemyHpTxt'), emblem: $('#emblem'),
@@ -199,7 +200,7 @@ function bind() {
       case 'miss': if (!document.hidden) { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); floatText('miss', 'miss', 'enemy'); } break;
       case 'spawn': drawEnemy(); if (game.s.enemy.elite && !game.s.enemy.boss) tip('elite'); break;
       case 'windup': sfx('u_spellready', 0.4); toast(`${d.name}: ${MOVE_TEXT[d.type]}`); tip('windup'); break;
-      case 'interrupt': floatText('Broken!', 'skill', 'enemy'); break;
+      case 'interrupt': breakRune(); floatText('Broken!', 'skill', 'enemy'); break;
       case 'bossMove': floatText(d.name, 'hero', 'hero'); if (d.type === 'heavy') sfx('h_boom1', 0.5); break;
       case 'block': floatText('blocked', 'miss', 'hero'); break;
       case 'revive': toast(`${emb(game.s.hero)} Risen again`); break;
@@ -252,6 +253,19 @@ function scar() {
   m.style.cssText = `left:${x - 32 + (Math.random() - 0.5) * 50}px;bottom:${bottom - 6 + Math.random() * 22}px;background-image:url(art/bg/remains_${ART.factions[factionOf(game.s.enemy.wave).id].remains}.png);background-position-x:${-64 * Math.floor(Math.random() * 5)}px`;
   dom.debris.prepend(m);
   if (dom.debris.querySelectorAll('.rem').length > 14) dom.debris.querySelector('.rem:last-of-type')?.remove();
+}
+
+function breakRune() {
+  // Free the fragments from the live unit so they survive a killing Strike.
+  const rect = dom.rune.getBoundingClientRect(), scene = dom.fx.getBoundingClientRect();
+  for (let i = 0; i < 8; i++) {
+    const angle = Math.PI * i / 4, bit = el('i', 'fragment');
+    bit.style.cssText = `left:${rect.left - scene.left + rect.width * (.5 + .43 * Math.cos(angle))}px;
+      top:${rect.top - scene.top + rect.height * (.5 + .4 * Math.sin(angle))}px;
+      --dx:${Math.cos(angle)*28}px;--dy:${Math.sin(angle)*20-16}px;--turn:${45*i}deg`;
+    dom.fx.append(bit);
+    setTimeout(() => bit.remove(), 390);
+  }
 }
 
 // ---------- skills ----------
@@ -609,8 +623,13 @@ function render() {
   setText(dom.advance, adv);
   dom.advance.className = `chip ${s.autoAdvance ? 'on' : 'off'}`;
   const wind = e.boss && e.wind > 0, mv = e.boss ? BOSS_MOVES[factionOf(e.wave).id] : null;
-  setText(dom.trait, wind ? `${mv.name} · ${e.wind.toFixed(1)}s` : e.boss ? `Move: ${mv.name}` : e.elite ? AFFIXES[e.elite] : factionOf(e.wave).trait);
+  setText(dom.trait, e.boss ? `Move: ${mv.name}` : e.elite ? AFFIXES[e.elite] : factionOf(e.wave).trait);
   dom.enemyUnit.classList.toggle('windup', wind);
+  dom.warning.classList.toggle('hidden', !wind);
+  if (wind) {
+    setText(dom.warning, `⚠ ${mv.name} · ${e.wind.toFixed(1)}s`);
+    dom.rune.style.setProperty('--charge', pct(1 - e.wind / WINDUP_SECONDS));
+  }
   for (const b of dom.stances.children) { b.classList.toggle('on', b.dataset.id === s.stance); b.disabled = s.stanceT > 0 || b.dataset.id === s.stance; }
   if (s.wave >= 6) tip('stance');
   if (s.upgrades.greed > 0) tip('field');
@@ -633,7 +652,9 @@ function render() {
     if (!cool) continue;
     const sk = SKILLS.find(k => k.id === b.dataset.id), left = s.cd[sk.id];
     cool.style.transform = `scaleY(${Math.min(1, left / (sk.cd * st.cdr))})`;
-    b.classList.toggle('ready', left <= 0 && !s.oaths.includes('silence'));
+    const ready = left <= 0 && !s.oaths.includes('silence');
+    b.classList.toggle('ready', ready);
+    b.classList.toggle('counter', wind && ready && sk.id === 'strike');
   }
 
   if (activeTab === 'upgrades') renderUpgrades();
@@ -656,6 +677,7 @@ function render() {
 // ---------- input ----------
 document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => {
   activeTab = b.dataset.tab;
+  dom.battle.classList.toggle('compact', ['gear', 'hero', 'shatter'].includes(activeTab));
   document.querySelectorAll('#nav button').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === `tab-${activeTab}`));
   if (activeTab === 'gear') { newItems = 0; gearDirty = true; }
