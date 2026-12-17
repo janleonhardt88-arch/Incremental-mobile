@@ -26,7 +26,8 @@ Hosted on any static host (e.g. GitHub Pages) it can be added to the home screen
 
 ## Art and sound
 
-- Edit the ground tile, haze and scenery anchors for each faction in `js/landscape.js`.
+- Painted arenas, portraits and loot are built by `tools/engrave.mjs`. See [art sources and prompts](ART.md).
+- Edit the fallback ground tile, haze and scenery anchors for each faction in `js/landscape.js`.
 - `node tools/paint.cjs` redraws the four custom props and the 32 px equipment sheet.
   It reads the rasterizer and palette from a sibling OpenAOS checkout. All PNGs are committed.
   The game and tests run without that checkout.
