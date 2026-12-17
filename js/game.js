@@ -36,13 +36,14 @@ export const RARITIES = [
   { name: 'Legendary', color: '#d0a94e', mult: 5, w: 1 },
 ];
 
-const tiered = (base, per, L) => (base + per * L) * 2 ** Math.floor(L / 25);
+export const TIER_SIZE = 25;
+const tiered = (base, per, L) => (base + per * L) * 2 ** Math.floor(L / TIER_SIZE);
 
 export const UPGRADES = [
   { id: 'weapon', name: 'Weapons', icon: '⚔️', base: 10, growth: 1.13, max: Infinity,
-    fx: L => `${fmt(tiered(5, 3, L))} base attack`, note: 'Doubles every 25 levels' },
+    unit: 'ATK', fx: L => fmt(tiered(5, 3, L)), note: 'Doubles every 25 levels' },
   { id: 'armor', name: 'Armor', icon: '🛡️', base: 15, growth: 1.13, max: Infinity,
-    fx: L => `${fmt(tiered(100, 40, L))} base health`, note: 'Doubles every 25 levels' },
+    unit: 'HP', fx: L => fmt(tiered(100, 40, L)), note: 'Doubles every 25 levels' },
   { id: 'haste', name: 'Tempo', icon: '💨', base: 100, growth: 1.35, max: 50,
     fx: L => `${(1 + 0.02 * L).toFixed(2)} attacks / sec` },
   { id: 'crit', name: 'Precision', icon: '🎯', base: 150, growth: 1.3, max: 45,

@@ -1,5 +1,5 @@
 import {
-  Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
+  Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, TIER_SIZE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
   CONDS, HEROES, BOONS, STANCES, BOSS_MOVES, MOVE_TEXT, SETS, SLOTS, OATHS, OATH_WAVE, setCounts, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
 import { ART } from './art.js';
@@ -346,8 +346,15 @@ function renderUpgrades() {
     const key = `${L}|${n}|${cost}|${s.shards >= cost}`;
     if (key === r.last) continue;
     r.last = key;
-    r.lv.textContent = `Lv ${L}`;
-    r.fx.innerHTML = maxed ? `${u.fx(L)} · MAX` : `${u.fx(L)} → <b>${u.fx(L + n)}</b>`;
+    if (u.unit) {
+      const remaining = TIER_SIZE - L % TIER_SIZE;
+      r.fx.innerHTML = `${u.fx(L)} → <b>${u.fx(L + n)} ${u.unit}</b>
+        <div class="tier"><div class="bar"><i style="width:${pct((L % TIER_SIZE) / TIER_SIZE)}"></i></div>
+        Lv ${L} / ${L + remaining} · <b>×2 in ${remaining} level${remaining === 1 ? '' : 's'}</b></div>`;
+    } else {
+      r.lv.textContent = `Lv ${L}`;
+      r.fx.innerHTML = maxed ? `${u.fx(L)} · MAX` : `${u.fx(L)} → <b>${u.fx(L + n)}</b>`;
+    }
     r.btn.innerHTML = maxed ? 'MAX' : `${fmt(cost)} ${SH}<small>+${n} level${n > 1 ? 's' : ''}</small>`;
     r.btn.disabled = maxed || s.shards < cost;
   }
