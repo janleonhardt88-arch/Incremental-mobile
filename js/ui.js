@@ -2,6 +2,7 @@ import {
   Game, SAVE_KEY, BAG_SIZE, PRESTIGE_WAVE, TIER_SIZE, UPGRADES, RELICS, SKILLS, RARITIES, STAT_LABEL,
   CONDS, HEROES, BOONS, STANCES, WINDUP_SECONDS, BOSS_MOVES, MOVE_TEXT, SETS, SLOTS, OATHS, OATH_WAVE, setCounts, AFFIXES, TROPHIES, MASTERY, FACTIONS, masteryTier, recruitCost, factionOf, fmt, fmtTime, upgradeCost, relicCost, xpNeed, prismsFor, zoneName, zoneOf,
 } from './game.js';
+import { syncAudio, sfx, spoils, bossSilence, shatterSound } from './audio.js';
 import { landscapes } from './landscape.js';
 import { ART } from './art.js';
 
@@ -132,6 +133,7 @@ function reward(d, wave) {
   if (document.hidden) return;
   floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy');
   scar(wave);
+  if (!d.boss) spoils();
   if (d.boss) { fx('boom', dom.enemySprite, 2); sfx('hr_fallfoe', .4); sfx('h_boom1', .3); }
 }
 
@@ -155,17 +157,10 @@ function fx(name, box, scale = 2) {
   const t = setInterval(() => { if (++i >= n) { clearInterval(t); s.remove(); } else s.style.backgroundPositionX = `${-i * w}px`; }, 55);
 }
 
-// Sounds from the game. The same sound is not started twice within a moment.
-const SFX = {};
-function sfx(name, vol = 0.3) {
-  if (!game.s.settings.sound || document.hidden) return;
-  const now = performance.now(), base = SFX[name] || (SFX[name] = { a: new Audio(`art/sfx/${name}.wav`), t: 0 });
-  if (now - base.t < 110) return;
-  base.t = now;
-  const a = base.a.cloneNode();
-  a.volume = vol;
-  a.play().catch(() => { /* no sound before the first tap */ });
-}
+// Mobile browsers require the first audio context to be opened by user input.
+const unlockAudio = () => syncAudio(game.s.settings.sound, true);
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
 
 // The hero strides on to the next enemy.
 function walk() {
@@ -306,6 +301,7 @@ function bind() {
 function drawEnemy() {
   const e = game.s.enemy;
   const f = factionOf(e.wave);
+  if (e.boss) bossSilence();
   setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
   clearTimeout(dom.heroSprite.firstElementChild._rest);
   walk();
@@ -542,6 +538,7 @@ function shatter(next, oaths) {
   if (!gain) return;
   gearDirty = relicDirty = true;
   drawHero(); buildSkills(); save();
+  shatterSound();
   const summary = `${PR} +${gain} prisms · ${HEROES[game.s.hero].name}`;
   if (reduced.matches || document.hidden) { toast(summary); return; }
 
@@ -717,12 +714,12 @@ function buildMore() {
   tab.innerHTML = `<h3>Hero</h3><div class="stats" id="heroStats"></div>
     <h3>Journey</h3><div class="stats" id="runStats"></div><h3>Settings</h3>`;
   more.hero = $('#heroStats'); more.run = $('#runStats');
-  const toggles = [['autoRetry', 'Retry bosses automatically', 'After falling back, push forward again after 20s'], ['dmgNumbers', 'Damage numbers', 'Floating combat text'], ['sound', 'Sound', 'Weapon hits and signals']];
+  const toggles = [['autoRetry', 'Retry bosses automatically', 'After falling back, push forward again after 20s'], ['dmgNumbers', 'Damage numbers', 'Floating combat text'], ['sound', 'Sound', 'Ash wind, weapon hits and signals']];
   for (const [key, name, desc] of toggles) {
     const row = el('div', 'row toggle', `<div class="info"><div class="nm">${name}</div><div class="fx">${desc}</div></div>`);
     const b = el('button', 'chip');
     const paint = () => { b.textContent = s.settings[key] ? 'ON' : 'OFF'; b.className = `chip ${s.settings[key] ? 'on' : ''}`; };
-    b.onclick = () => { s.settings[key] = !s.settings[key]; paint(); };
+    b.onclick = () => { s.settings[key] = !s.settings[key]; if (key === 'sound') unlockAudio(); paint(); };
     paint(); row.append(b); tab.append(row);
   }
   const mk = (label, cls, fn) => { const b = el('button', `btn wide ${cls}`, label); b.style.marginBottom = '7px'; b.onclick = fn; tab.append(b); };
@@ -858,6 +855,7 @@ function buildAll() {
   finisher = null;
   shownZone = 0;
   heroKey = '';
+  syncAudio(game.s.settings.sound);
   bind(); drawHero(); buildStances(); buildSkills(); buildUpgrades(); buildShatter(); buildMore(); drawEnemy();
   gearDirty = relicDirty = true; newItems = 0;
 }
@@ -901,7 +899,7 @@ setInterval(() => {
   if (dt > 15) offline(dt); else if (dt > 0) game.update(dt);
 }, 50);
 setInterval(save, 10000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => { syncAudio(game.s.settings.sound); if (document.hidden) save(); });
 window.addEventListener('pagehide', save);
 requestAnimationFrame(render);
 
