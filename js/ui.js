@@ -35,6 +35,8 @@ const small = matchMedia('(max-height: 640px)');
 function setSprite(box, file, a) {
   const s = box.firstElementChild || box.appendChild(el('i', 'spr'));
   clearInterval(s._t);
+  clearTimeout(s._rest);
+  box._swing?.cancel();
   s._a = a;
   s.style.cssText = `width:${a.w}px;height:${a.h}px;background-image:url(art/u/${file}.png);--k:${a.k * (small.matches ? 0.8 : 1)}`;
   return s;
@@ -53,11 +55,84 @@ function play(s, frames, ms, hold) {
   }, ms);
 }
 const range = (from, n) => Array.from({ length: n }, (_, i) => from + i);
-function attack(box) {
-  const s = box.firstElementChild, a = s?._a;
-  if (!a || document.hidden) return;
-  const frames = range(1 + (a.walk || 0), a.atk);
-  play(s, [...frames, frames[frames.length - 1]], 90);
+// Damage resolves immediately in Game. Only the presentation waits for the blade.
+// A killing blow keeps its target until contact, even though Game spawns synchronously.
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+let finisher = null;
+function swing(box, delay, hold) {
+  const sprite = box.firstElementChild, a = sprite._a, first = 1 + (a.walk || 0);
+  clearInterval(sprite._t);
+  clearTimeout(sprite._rest);
+  const frames = range(first, a.atk);
+  play(sprite, frames, delay / (frames.length - 1), true);
+  sprite._rest = setTimeout(() => { clearInterval(sprite._t); showFrame(sprite, 0); }, delay + hold + 60);
+  const sign = box === dom.heroSprite ? 1 : -1;
+  const reach = `translate(${sign * 19}px,${-sign * 5}px)`, duration = delay + hold + 105;
+  box._swing?.cancel();
+  box._swing = box.animate([
+    { transform: 'none' }, { transform: `translateX(${-sign * 4}px)`, offset: delay * .55 / duration },
+    { transform: reach, offset: delay / duration }, { transform: reach, offset: (delay + hold) / duration },
+    { transform: 'none' },
+  ], { duration, easing: 'steps(12)' });
+}
+
+function strike(d, incoming = false) {
+  if (document.hidden) return;
+  if (finisher && !incoming) finisher.finish();
+  const enemy = game.s.enemy, target = incoming ? dom.heroSprite : dom.enemySprite;
+  const tap = d.kind === 'tap', skill = d.kind === 'skill';
+  const delay = reduced.matches ? 0 : tap ? 20 : 100, hold = d.crit && !reduced.matches ? 75 : 0;
+  if (delay && !tap && !finisher) swing(incoming ? dom.enemySprite : dom.heroSprite, delay, hold);
+  const blow = { finish };
+  if (!incoming && enemy.hp <= 0) finisher = blow;
+  function valid() { return !document.hidden && (enemy === game.s.enemy || finisher === blow); }
+  function finish() {
+    if (blow.done) return;
+    blow.done = true;
+    if (valid() && !d.miss) {
+      if (incoming) pulse(target, 'hurt');
+      else {
+        target.classList.remove('in', 'hit', 'stagger');
+        pulse(target, d.crit ? 'stagger' : 'hit');
+        if (d.crit) sparks(target);
+        fx(skill ? `burst_${game.s.hero}` : 'slash', target, skill || d.crit ? 2.8 : 1.6);
+      }
+    }
+    if (finisher === blow) {
+      finisher = null;
+      reward(blow.kill, enemy.wave);
+      drawEnemy();
+    }
+  }
+  setTimeout(() => {
+    if (blow.done || !valid()) return finish();
+    if (d.miss) floatText('miss', 'miss', 'enemy');
+    else if (incoming) { sfx('w_maul1', .17); floatText('-' + fmt(d.dmg), 'hero', 'hero'); }
+    else {
+      if (skill) sfx('w_zap1', .34);
+      else sfx(d.crit ? 'w_smash1' : `w_blade${1 + Math.floor(Math.random()*3)}`, d.crit ? .33 : tap ? .07 : .14);
+      floatText(fmt(d.dmg) + (d.crit ? '!' : ''), skill ? 'skill' : d.crit ? 'crit' : '', 'enemy');
+    }
+    if (hold) setTimeout(finish, hold); else finish();
+  }, delay);
+}
+
+function sparks(target) {
+  const r = target.getBoundingClientRect(), scene = dom.fx.getBoundingClientRect();
+  for (let i = 0; i < 6; i++) {
+    const spark = el('i', 'fragment spark');
+    spark.style.cssText = `left:${r.left-scene.left+r.width*.45}px;top:${r.top-scene.top+r.height*.54}px;
+      --dx:${(i-2.5)*15}px;--dy:${-20-Math.random()*26}px;--turn:${i*22}deg`;
+    dom.fx.append(spark);
+    setTimeout(() => spark.remove(), 390);
+  }
+}
+
+function reward(d, wave) {
+  if (document.hidden) return;
+  floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy');
+  scar(wave);
+  if (d.boss) { fx('boom', dom.enemySprite, 2); sfx('hr_fallfoe', .4); sfx('h_boom1', .3); }
 }
 
 function buildScene(id) {
@@ -95,7 +170,7 @@ function sfx(name, vol = 0.3) {
 // The hero strides on to the next enemy.
 function walk() {
   const s = dom.heroSprite.firstElementChild, a = s?._a;
-  if (!a?.walk || document.hidden) return;
+  if (!a?.walk || document.hidden || reduced.matches) return;
   play(s, [...range(1, a.walk), ...range(1, a.walk)], 70);
 }
 
@@ -187,18 +262,18 @@ function pulse(node, cls) { node.classList.remove(cls); void node.offsetWidth; n
 function bind() {
   game.listener = (type, d) => {
     switch (type) {
-      case 'hit':
-        if (document.hidden) break;
-        if (d.kind !== 'tap') { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); }
-        pulse(dom.enemySprite, 'hit');
-        if (d.kind === 'skill') { fx(`burst_${game.s.hero}`, dom.enemySprite, 3); sfx('w_zap1', 0.4); }
-        else { fx('slash', dom.enemySprite, d.crit ? 4 : 3); sfx(d.crit ? 'w_smash1' : `w_blade${1 + Math.floor(Math.random() * 3)}`, d.crit ? 0.35 : 0.2); }
-        floatText(fmt(d.dmg) + (d.crit ? '!' : ''), d.kind === 'skill' ? 'skill' : d.crit ? 'crit' : '', 'enemy');
+      case 'hit': strike(d); break;
+      case 'heroHit': strike(d, true); break;
+      case 'kill':
+        if (finisher) finisher.kill = d;
+        else reward(d, game.s.enemy.wave);
         break;
-      case 'heroHit': sfx('w_maul1', 0.2); attack(dom.enemySprite); pulse(dom.heroSprite, 'hurt'); floatText('-' + fmt(d.dmg), 'hero', 'hero'); break;
-      case 'kill': floatText('+' + fmt(d.shards) + SH, 'coin', 'enemy'); scar(); sfx('u_cashup', 0.3); if (d.boss) { fx('boom', dom.enemySprite, 2); sfx('hr_fallfoe', 0.5); sfx('h_boom1', 0.4); } break;
-      case 'miss': if (!document.hidden) { pulse(dom.heroSprite, 'lunge'); attack(dom.heroSprite); floatText('miss', 'miss', 'enemy'); } break;
-      case 'spawn': drawEnemy(); if (game.s.enemy.elite && !game.s.enemy.boss) tip('elite'); break;
+      case 'miss': strike({ miss: true }); break;
+      case 'spawn':
+        if (!finisher || finisher.spawned) { finisher = null; drawEnemy(); }
+        else finisher.spawned = true;
+        if (d.elite && !d.boss) tip('elite');
+        break;
       case 'windup': sfx('u_spellready', 0.4); toast(`${d.name}: ${MOVE_TEXT[d.type]}`); tip('windup'); break;
       case 'interrupt': breakRune(); floatText('Broken!', 'skill', 'enemy'); break;
       case 'bossMove': floatText(d.name, 'hero', 'hero'); if (d.type === 'heavy') sfx('h_boom1', 0.5); break;
@@ -228,16 +303,17 @@ function drawEnemy() {
   const e = game.s.enemy;
   const f = factionOf(e.wave);
   setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
+  clearTimeout(dom.heroSprite.firstElementChild._rest);
   walk();
   dom.enemyUnit.classList.toggle('elite', !!e.elite);
   if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(f.id); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
   dom.enemyUnit.classList.toggle('boss', e.boss);
   pulse(dom.enemySprite, 'in');
-  dom.enemySprite.classList.remove('hit');
+  dom.enemySprite.classList.remove('hit', 'stagger');
   setText(dom.enemyName, e.name);
 }
 
-function scar() {
+function scar(wave) {
   const live = dom.enemySprite.firstElementChild, a = live?._a;
   if (!a || document.hidden) return;
   const r = live.getBoundingClientRect(), box = dom.debris.getBoundingClientRect();
@@ -250,9 +326,10 @@ function scar() {
   setTimeout(() => c.classList.add('gone'), 700);
   setTimeout(() => c.remove(), 1700);
   const m = el('i', 'rem');
-  m.style.cssText = `left:${x - 32 + (Math.random() - 0.5) * 50}px;bottom:${bottom - 6 + Math.random() * 22}px;background-image:url(art/bg/remains_${ART.factions[factionOf(game.s.enemy.wave).id].remains}.png);background-position-x:${-64 * Math.floor(Math.random() * 5)}px`;
+  m.style.cssText = `left:${x - 32 + (Math.random() - 0.5) * 50}px;bottom:${bottom - 6 + Math.random() * 22}px;background-image:url(art/bg/remains_${ART.factions[factionOf(wave).id].remains}.png);background-position-x:${-64 * Math.floor(Math.random() * 5)}px`;
   dom.debris.prepend(m);
-  if (dom.debris.querySelectorAll('.rem').length > 14) dom.debris.querySelector('.rem:last-of-type')?.remove();
+  const remains = dom.debris.querySelectorAll('.rem');
+  if (remains.length > 4) remains[remains.length - 1].remove();
 }
 
 function breakRune() {
@@ -701,6 +778,7 @@ dom.enemyUnit.addEventListener('pointerdown', () => game.tap());
 
 // ---------- lifecycle ----------
 function buildAll() {
+  finisher = null;
   shownZone = 0;
   heroKey = '';
   bind(); drawHero(); buildStances(); buildSkills(); buildUpgrades(); buildShatter(); buildMore(); drawEnemy();
