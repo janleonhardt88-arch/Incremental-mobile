@@ -144,6 +144,15 @@ function buildScene(id) {
   dom.bg.innerHTML = [...props].sort((a,b) => b[2] - a[2]).map(([name,x,y,w]) =>
     `<img class="${name.startsWith('crystal') ? 'glow' : ''}" src="art/bg/${name}.png" alt="" style="left:${x}%;bottom:${y}%;width:${w}%">`
   ).join('');
+  // Leave the original diorama underneath until the painted arena is decoded.
+  const arena = new Image();
+  arena.className = 'arena';
+  arena.alt = '';
+  arena.onload = () => {
+    if (dom.bg.dataset.faction === id) dom.bg.replaceChildren(arena);
+  };
+  dom.bg.dataset.faction = id;
+  arena.src = `art/arena/${id}.png`;
 }
 
 // Effects from the game: a strip of frames played once over a fighter.
@@ -211,13 +220,17 @@ const dom = {
   stances: $('#stances'), tip: $('#tip'), tipTxt: $('#tipTxt'), tipBtn: $('#tipBtn'),
 };
 const emb = id => `<img class="emblem" src="art/em/${id}.png" alt="">`;
+function portrait(id) {
+  const i = FACTIONS.findIndex(f => f.id === id);
+  return `<span class="portrait" aria-hidden="true" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`;
+}
 function figure(id, size = 54) {
   const { w, h } = ART.heroes[id], k = Math.min(size/w, size/h);
   return `<span class="figure" style="width:${size}px;height:${size}px"><i class="spr" style="width:${w}px;height:${h}px;--k:${k};background-image:url(art/u/h_${id}.png)"></i></span>`;
 }
 function drawHero() {
   setSprite(dom.heroSprite, `h_${game.s.hero}`, ART.heroes[game.s.hero]);
-  dom.navHero.src = `art/em/${game.s.hero}.png`;
+  dom.navHero.innerHTML = portrait(game.s.hero);
 }
 for (let i = 0; i < 10; i++) dom.pips.append(el('i', i === 9 ? 'boss' : ''));
 
@@ -389,7 +402,7 @@ function buildUpgrades() {
   tab.append(field);
   upRows.field = { bar: field.querySelector('.bar i'), fx: field.querySelector('.fx'), btn: fbtn };
   for (const u of UPGRADES) {
-    const row = el('div', 'row', `<div class="ic">${ic(u.id)}</div><div class="info"><div class="nm">${u.name}<small></small></div><div class="fx"></div></div>`);
+    const row = el('div', 'row', `<div class="ic">${u.unit ? gearIcon({ slot: u.id, set: game.s.hero }) : ic(u.id)}</div><div class="info"><div class="nm">${u.name}<small></small></div><div class="fx"></div></div>`);
     const btn = el('button', 'btn');
     btn.onclick = () => { game.buyUpgrade(u.id, game.s.settings.buyAmount); };
     row.append(btn);
@@ -445,7 +458,7 @@ function gearIcon(it) {
   const column = FACTIONS.findIndex(f => f.id === it.set);
   if (column < 0) return ic(it.slot); // pre-set saves
   const row = ['weapon', 'armor', 'charm'].indexOf(it.slot);
-  return `<i class="gear-art" style="background-position:${-32*column}px ${-32*row}px"></i>`;
+  return `<i class="gear-art" style="background-position:${column*100/(FACTIONS.length-1)}% ${row*50}%"></i>`;
 }
 
 function setChanges(it) {
@@ -527,9 +540,15 @@ function renderGear() {
 // ---------- shatter tab ----------
 // Adjacent fragments share their jagged edges. The light shines through the gaps.
 function shatter(next, oaths) {
-  const old = dom.bg.cloneNode(true);
+  // Reuse a single decoded texture across the fracture pieces, not eight loading images.
+  const arena = dom.bg.querySelector('.arena');
+  const old = dom.bg.cloneNode(!arena);
   old.removeAttribute('id');
   old.className = 'old-land';
+  if (arena) {
+    old.classList.add('painted');
+    old.style.backgroundImage = `url("${arena.currentSrc}")`;
+  }
   for (const [box, x, y] of [[dom.heroSprite, 25, 10], [dom.enemySprite, 75, 21]]) {
     const unit = box.firstElementChild.cloneNode();
     unit.style.left = x + '%'; unit.style.bottom = y + '%';
@@ -538,13 +557,13 @@ function shatter(next, oaths) {
   const gain = game.prestige(next, oaths);
   if (!gain) return;
   gearDirty = relicDirty = true;
-  drawHero(); buildSkills(); save();
+  drawHero(); buildSkills(); buildUpgrades(); save();
   shatterSound();
   const summary = `${PR} +${gain} prisms · ${HEROES[game.s.hero].name}`;
   if (reduced.matches || document.hidden) { toast(summary); return; }
 
   const veil = el('button', 'shatter-film', `<span class="skip">Skip ›</span>
-    <span class="fracture"></span><span class="heart">${PR}</span>
+    <span class="rift"></span><span class="awakening"></span><span class="fracture"></span>
     <span class="reborn">${figure(game.s.hero, 115)}<strong>${HEROES[game.s.hero].name}</strong>+${gain} prisms</span>`);
   const field = veil.querySelector('.fracture');
   const edges = [
@@ -564,13 +583,13 @@ function shatter(next, oaths) {
     piece.style.setProperty('--spin', (i%2 ? 1 : -1)*(8+3*i)+'deg');
     field.append(piece);
     const splinter = el('i', 'cur');
-    splinter.style.cssText = `--x:${dx*39}vw;--y:${dy*76}px;animation-delay:${.57+i*.025}s`;
+    splinter.style.cssText = `--x:${dx*dom.bg.clientWidth*.44}px;--y:${dy*95}px;animation-delay:${.64+i*.025}s`;
     field.append(splinter);
   });
   const walker = veil.querySelector('.reborn .spr');
   walker._a = ART.heroes[game.s.hero];
-  const step = setTimeout(() => play(walker, range(1,walker._a.walk), 105), 1440);
-  const end = setTimeout(() => finish(false), 2550);
+  const step = setTimeout(() => play(walker, range(1,walker._a.walk), 115), 1570);
+  const end = setTimeout(() => finish(false), 3100);
   function finish(skip) {
     clearTimeout(step); clearTimeout(end); clearInterval(walker._t);
     veil.remove();
@@ -578,7 +597,7 @@ function shatter(next, oaths) {
   }
   veil.onclick = () => finish(true);
   $('#app').append(veil);
-  veil.focus();
+  veil.focus({ preventScroll: true });
 }
 const sh = {};
 function buildShatter() {
@@ -599,7 +618,7 @@ function buildShatter() {
       $('#heroPick').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === next));
       $('#heroPickTxt').innerHTML = `<b>${HEROES[next].name}</b> · ${HEROES[next].title}: ${HEROES[next].desc}`;
     };
-    for (const id of game.s.heroes) { const b = el('button', '', figure(id)); b.dataset.id = id; b.setAttribute('aria-label', HEROES[id].name); b.onclick = () => { next = id; paint(); }; $('#heroPick').append(b); }
+    for (const id of game.s.heroes) { const b = el('button', '', portrait(id)); b.dataset.id = id; b.setAttribute('aria-label', HEROES[id].name); b.onclick = () => { next = id; paint(); }; $('#heroPick').append(b); }
     paint();
     if (game.s.stats.maxWave >= OATH_WAVE) {
       const box = $('#oathPick');
@@ -658,7 +677,7 @@ function renderHero() {
   if (key === heroKey) return;
   heroKey = key;
   const tab = $('#tab-hero'), h = HEROES[s.hero], top = $('#panel').scrollTop;
-  tab.innerHTML = `<div class="row herocard">${figure(s.hero, 58)}<div class="info"><div class="nm">${h.name}<small>${h.faction}</small></div><div class="fx"><b>${h.title}</b> · ${h.desc}</div></div></div>
+  tab.innerHTML = `<div class="row herocard">${portrait(s.hero)}<div class="info"><div class="nm">${h.name}<small>${h.faction}</small></div><div class="fx"><b>${h.title}</b> · ${h.desc}</div></div></div>
     <div class="line"><span>Renown ${game.st.renown}</span><b>+${game.st.renown * 2}% damage and health</b></div>
     <p>Every 10 waves of each hero's best run is one renown, so every hero you take far makes all of them stronger.</p>
     <h3>Boons of this run</h3>`;
@@ -688,7 +707,7 @@ function renderHero() {
   tab.append(el('p', '', 'Defeat a faction hero, then win them over with prisms. You choose who leads when you shatter the world.'));
   for (const f of FACTIONS) {
     const d = HEROES[f.id], own = s.heroes.includes(f.id), met = s.met.includes(f.id);
-    const row = el('div', `row ${own ? '' : 'dimmed'}`, `${own || met ? figure(f.id, 46) : emb(f.id)}<div class="info"><div class="nm">${own || met ? d.name : '???'}<small>${f.name}</small></div><div class="fx">${own || met ? `<b>${d.title}</b> · ${d.desc}` : 'Defeat the hero of this faction first'}</div></div>`);
+    const row = el('div', `row ${own ? '' : 'dimmed'}`, `${own || met ? portrait(f.id) : emb(f.id)}<div class="info"><div class="nm">${own || met ? d.name : '???'}<small>${f.name}</small></div><div class="fx">${own || met ? `<b>${d.title}</b> · ${d.desc}` : 'Defeat the hero of this faction first'}</div></div>`);
     if (own) row.append(el('span', 'tag', f.id === s.hero ? 'Leading' : s.best[f.id] ? `Wave ${s.best[f.id]}` : 'Ready'));
     else if (met) { const b = el('button', 'btn shard', `${fmt(cost)} ${PR}`); b.disabled = s.prisms < cost; b.onclick = () => { if (game.recruit(f.id)) toast(`${emb(f.id)} ${d.name} joins you`); }; row.append(b); }
     tab.append(row);
@@ -875,7 +894,7 @@ function offline(seconds) {
     `<img src="art/bg/crystal${1+i%2}.png" alt="" style="height:${Math.round((27+(i*17)%19)*Math.min(1, .2+fullness*1.6))}px;opacity:${i < fullness * 8 ? 1 : .22}">`
   ).join('');
   modal(`<h2>Field report · ${fmtTime(r.seconds)} away</h2>
-    <div class="report">${figure(game.s.hero, 74)}<div><strong>+${fmt(r.shards)} ${SH}</strong>
+    <div class="report">${portrait(game.s.hero)}<div><strong>+${fmt(r.shards)} ${SH}</strong>
     <div>${HEROES[game.s.hero].name} · ${pct(game.st.offline)} efficiency</div>
     ${r.levels ? `+${r.levels} hero levels` : ''}${r.capped ? `<p>Battle gains capped at ${fmtTime(r.counted)}</p>` : ''}</div></div>
     ${field > 0 ? `<div class="harvest">${crystals}</div>
