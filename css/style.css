@@ -57,9 +57,9 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 #scene { position: relative; display: flex; justify-content: space-between; align-items: flex-end; height: 226px; padding: 0 18px 8px; overflow: hidden; }
 #fx { z-index: 2; }
 #bg, #debris, #fx { position: absolute; inset: 0; pointer-events: none; }
-#bg { image-rendering: pixelated; background-size: 189px 159px; filter: brightness(1.35) saturate(.9); }
-#bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(175deg, var(--haze), transparent 49%), linear-gradient(#0005, transparent 56%, #100e1144); }
-#bg img { position: absolute; transform: translateX(-50%); image-rendering: pixelated; filter: brightness(.82) drop-shadow(3px 3px #100e1144); }
+#bg, .old-land { image-rendering: pixelated; background-size: 189px 159px; filter: brightness(1.35) saturate(.9); }
+#bg::after, .old-land::after { content: ''; position: absolute; inset: 0; background: linear-gradient(175deg, var(--haze), transparent 49%), linear-gradient(#0005, transparent 56%, #100e1144); }
+#bg img, .old-land img { position: absolute; transform: translateX(-50%); image-rendering: pixelated; filter: brightness(.82) drop-shadow(3px 3px #100e1144); }
 #bg img.glow { filter: drop-shadow(0 0 6px #7df9ffaa); animation: pulse 3.2s ease-in-out infinite; }
 @keyframes pulse { 50% { filter: drop-shadow(0 0 2px #7df9ff66) brightness(.85); } }
 .rem { position: absolute; width: 64px; height: 32px; image-rendering: pixelated; opacity: .55; }
@@ -293,3 +293,36 @@ select { font: inherit; color: var(--text); background: var(--panel); border: 1p
 .harvest { display: flex; align-items: end; justify-content: center; height: 62px; margin: 10px 0 6px; padding-bottom: 6px;
   background: linear-gradient(#101015e0, #18161a66), url(../art/bg/ground2.png); border: 1px solid var(--line); }
 .harvest img { image-rendering: pixelated; max-width: 13%; }
+
+/* Fracture the previous terrain, pull the loose shards inward, then walk out of the ash. */
+.shatter-film { position: absolute; inset: 0; z-index: 20; padding: 0; overflow: hidden;
+  background: radial-gradient(ellipse at center, #312c36, #0c0b10 65%); animation: veil 2.55s both; }
+.skip { position: absolute; top: calc(20px + env(safe-area-inset-top)); right: 18px; color: var(--bone); }
+.fracture, .heart, .reborn { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.fracture { width: 100%; height: 226px; isolation: isolate; }
+.fracture::before { content: ''; position: absolute; inset: 2px; background: #d3faff; box-shadow: 0 0 12px #7df9ff; animation: fissure 1s both; }
+.old-land { position: absolute; inset: 0; animation: rupture 1.08s cubic-bezier(.49,.04,.62,.97) both; }
+.fracture > .cur { position: absolute; z-index: 1; left: 50%; top: 50%; margin: 0; font-size: 23px; animation: condense .68s both; }
+.heart { translate: -50% -50%; transform: none; font-size: 56px; filter: drop-shadow(0 0 9px #c9a0ff88); animation: prism 1.7s both; }
+.reborn { display: grid; justify-items: center; color: var(--prism); font: bold 16px ui-monospace, monospace; animation: from-ash .55s 1.42s steps(9) both; }
+.reborn strong { color: #e2d8b6; font: 28px var(--title); white-space: nowrap; margin: 12px 0 6px; }
+.reborn::before, .reborn::after { position: absolute; top: 54%; content: ''; width: 3px; height: 2px;
+  box-shadow: 8px 0 #665a47, 42px -7px #948566, -53px -9px #948566, 61px -17px #665a47, -83px -27px #665a47;
+  animation: ash .9s 1.42s both; }
+.reborn::after { rotate: 180deg; }
+@keyframes veil { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes fissure { 0%, 12%, 68%, 100% { opacity: 0; } 32%, 53% { opacity: 1; } }
+@keyframes rupture {
+  0%, 12% { transform: none; }
+  46% { transform: translate(calc(2 * var(--x)),calc(2 * var(--y))); }
+  67% { transform: translate(calc(12 * var(--x)),calc(12 * var(--y))); opacity: 1; }
+  100% { transform: translate(calc(95 * var(--x)),calc(95 * var(--y))) rotate(var(--spin)) scale(.66); opacity: 0; }
+}
+@keyframes condense {
+  from { transform: translate(var(--x),var(--y)) scale(.3); opacity: 0; }
+  35% { opacity: 1; }
+  to { transform: translate(-50%,-50%) rotate(220deg) scale(.1); opacity: 0; }
+}
+@keyframes prism { 0%, 52% { opacity: 0; scale: .1; } 76%, 86% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .2; } }
+@keyframes from-ash { from { opacity: 0; transform: translate(-70%,-44%); } to { opacity: 1; } }
+@keyframes ash { from { opacity: 1; } to { opacity: 0; translate: 0 -33px; scale: 1.65; } }

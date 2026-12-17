@@ -528,6 +528,60 @@ function renderGear() {
 }
 
 // ---------- shatter tab ----------
+// Adjacent fragments share their jagged edges. The light shines through the gaps.
+function shatter(next, oaths) {
+  const old = dom.bg.cloneNode(true);
+  old.removeAttribute('id');
+  old.className = 'old-land';
+  for (const [box, x, y] of [[dom.heroSprite, 25, 10], [dom.enemySprite, 75, 21]]) {
+    const unit = box.firstElementChild.cloneNode();
+    unit.style.left = x + '%'; unit.style.bottom = y + '%';
+    old.append(unit);
+  }
+  const gain = game.prestige(next, oaths);
+  if (!gain) return;
+  gearDirty = relicDirty = true;
+  drawHero(); buildSkills(); save();
+  const summary = `${PR} +${gain} prisms · ${HEROES[game.s.hero].name}`;
+  if (reduced.matches || document.hidden) { toast(summary); return; }
+
+  const veil = el('button', 'shatter-film', `<span class="skip">Skip ›</span>
+    <span class="fracture"></span><span class="heart">${PR}</span>
+    <span class="reborn">${figure(game.s.hero, 115)}<strong>${HEROES[game.s.hero].name}</strong>+${gain} prisms</span>`);
+  const field = veil.querySelector('.fracture');
+  const edges = [
+    [[0,0],[22,17],[20,23],[42,37]], [[46,0],[50,15],[46,24],[53,41]],
+    [[100,0],[80,21],[74,19],[63,39]], [[100,68],[85,54],[70,58],[67,52]],
+    [[100,100],[77,78],[72,79],[64,60]], [[28,100],[38,86],[36,78],[49,61]],
+    [[0,100],[11,82],[28,76],[25,71]], [[0,32],[17,46],[30,42],[39,50]],
+  ];
+  edges.forEach((edge,i) => {
+    const nextEdge = edges[(i+1)%edges.length];
+    const path = [...edge, [50,50], ...[...nextEdge].reverse()];
+    const piece = old.cloneNode(true);
+    piece.style.clipPath = `polygon(${path.map(([x,y]) => x+'% '+y+'%').join(',')})`;
+    const dx = (edge[0][0]+nextEdge[0][0])/100-1, dy = (edge[0][1]+nextEdge[0][1])/100-1;
+    piece.style.setProperty('--x', dx+'px');
+    piece.style.setProperty('--y', dy+'px');
+    piece.style.setProperty('--spin', (i%2 ? 1 : -1)*(8+3*i)+'deg');
+    field.append(piece);
+    const splinter = el('i', 'cur');
+    splinter.style.cssText = `--x:${dx*39}vw;--y:${dy*76}px;animation-delay:${.57+i*.025}s`;
+    field.append(splinter);
+  });
+  const walker = veil.querySelector('.reborn .spr');
+  walker._a = ART.heroes[game.s.hero];
+  const step = setTimeout(() => play(walker, range(1,walker._a.walk), 105), 1440);
+  const end = setTimeout(() => finish(false), 2550);
+  function finish(skip) {
+    clearTimeout(step); clearTimeout(end); clearInterval(walker._t);
+    veil.remove();
+    if (skip) toast(summary);
+  }
+  veil.onclick = () => finish(true);
+  $('#app').append(veil);
+  veil.focus();
+}
 const sh = {};
 function buildShatter() {
   const tab = $('#tab-shatter');
@@ -541,7 +595,7 @@ function buildShatter() {
     const sworn = new Set();
     modal(`<h2>Shatter the world?</h2><p>You restart from Zone 1 and gain <b style="color:var(--prism)">${gain} ${PR}</b>. Equipped gear, relics, heroes and renown are kept; boons are lost.</p><h3>Who leads the next run?</h3><div class="pick" id="heroPick"></div><p id="heroPickTxt"></p><div id="oathPick"></div>`, [
       { label: 'Not yet', cls: 'ghost' },
-      { label: 'Shatter', cls: 'shard', fn: () => { const g = game.prestige(next, [...sworn]); gearDirty = relicDirty = true; drawHero(); buildSkills(); save(); toast(`${PR} +${g} prisms`); } },
+      { label: 'Shatter', cls: 'shard', fn: () => shatter(next, [...sworn]) },
     ]);
     const paint = () => {
       $('#heroPick').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.id === next));
