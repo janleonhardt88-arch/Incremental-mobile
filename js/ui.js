@@ -84,7 +84,7 @@ function strike(d, incoming = false) {
   const tap = d.kind === 'tap', skill = d.kind === 'skill';
   const delay = reduced.matches ? 0 : tap ? 20 : 100, hold = d.crit && !reduced.matches ? 75 : 0;
   if (delay && !tap && !finisher) swing(incoming ? dom.enemySprite : dom.heroSprite, delay, hold);
-  const blow = { finish };
+  const blow = { finish, enemy };
   if (!incoming && enemy.hp <= 0) finisher = blow;
   function valid() { return !document.hidden && (enemy === game.s.enemy || finisher === blow); }
   function finish() {
@@ -95,7 +95,7 @@ function strike(d, incoming = false) {
       else {
         target.classList.remove('in', 'hit', 'stagger');
         pulse(target, d.crit ? 'stagger' : 'hit');
-        if (d.crit) sparks(target);
+        if (d.crit && !reduced.matches) sparks(target);
         fx(skill ? `burst_${game.s.hero}` : 'slash', target, skill || d.crit ? 2.8 : 1.6);
       }
     }
@@ -166,6 +166,7 @@ document.addEventListener('keydown', unlockAudio);
 function walk() {
   const s = dom.heroSprite.firstElementChild, a = s?._a;
   if (!a?.walk || document.hidden || reduced.matches) return;
+  clearTimeout(s._rest);
   play(s, [...range(1, a.walk), ...range(1, a.walk)], 70);
 }
 
@@ -264,7 +265,7 @@ function bind() {
       case 'hit': strike(d); break;
       case 'heroHit': strike(d, true); break;
       case 'kill':
-        if (finisher) finisher.kill = d;
+        if (finisher && finisher.enemy === game.s.enemy) finisher.kill = d;
         else reward(d, game.s.enemy.wave);
         break;
       case 'miss': strike({ miss: true }); break;
@@ -303,7 +304,6 @@ function drawEnemy() {
   const f = factionOf(e.wave);
   if (e.boss) bossSilence();
   setSprite(dom.enemySprite, `${f.id}_${e.unit}`, ART.factions[f.id].units[e.unit]);
-  clearTimeout(dom.heroSprite.firstElementChild._rest);
   walk();
   dom.enemyUnit.classList.toggle('elite', !!e.elite);
   if (zoneOf(e.wave) !== shownZone) { shownZone = zoneOf(e.wave); buildScene(f.id); dom.debris.innerHTML = ''; dom.emblem.src = `art/em/${f.id}.png`; preload(f.id); }
@@ -333,6 +333,7 @@ function scar(wave) {
 }
 
 function breakRune() {
+  if (document.hidden || reduced.matches) return;
   // Free the fragments from the live unit so they survive a killing Strike.
   const rect = dom.rune.getBoundingClientRect(), scene = dom.fx.getBoundingClientRect();
   for (let i = 0; i < 8; i++) {
@@ -761,19 +762,19 @@ function renderMore() {
 
 // ---------- frame render ----------
 function render() {
-  const s = game.s, st = game.st, e = s.enemy;
+  const s = game.s, st = game.st, e = finisher?.enemy || s.enemy;
   setText(dom.shards, fmt(s.shards));
   setText(dom.shardRate, s.rates.shards ? `${fmt(s.rates.shards)}/s` : '');
   setText(dom.prisms, fmt(s.prisms));
   setText(dom.level, String(s.level));
   dom.xpBar.style.width = `${Math.min(100, (s.xp / xpNeed(s.level)) * 100)}%`;
-  setText(dom.zone, `${zoneOf(s.wave)} · ${zoneName(s.wave)}`);
-  const pos = (s.wave - 1) % 10;
+  setText(dom.zone, `${zoneOf(e.wave)} · ${zoneName(e.wave)}`);
+  const pos = (e.wave - 1) % 10;
   [...dom.pips.children].forEach((p, i) => { p.classList.toggle('done', i < pos); p.classList.toggle('cur', i === pos); });
   const adv = s.autoAdvance && s.loop ? '↻ Holding zone' : s.autoAdvance ? '▶ Advancing' : s.retryT > 0 && s.settings.autoRetry ? `⏸ Farming · ${Math.ceil(s.retryT)}s` : '⏸ Farming';
   setText(dom.advance, adv);
   dom.advance.className = `chip ${s.autoAdvance ? 'on' : 'off'}`;
-  const wind = e.boss && e.wind > 0, mv = e.boss ? BOSS_MOVES[factionOf(e.wave).id] : null;
+  const wind = !finisher && e.boss && e.wind > 0, mv = e.boss ? BOSS_MOVES[factionOf(e.wave).id] : null;
   setText(dom.trait, e.boss ? `Move: ${mv.name}` : e.elite ? AFFIXES[e.elite] : factionOf(e.wave).trait);
   dom.enemyUnit.classList.toggle('windup', wind);
   dom.warning.classList.toggle('hidden', !wind);
@@ -789,8 +790,8 @@ function render() {
   if (s.stats.maxWave >= OATH_WAVE) tip('oaths');
 
 
-  dom.bossBar.classList.toggle('hidden', !e.boss);
-  if (e.boss) { dom.bossBar.firstElementChild.style.width = `${(s.bossT / st.bossTime) * 100}%`; setText(dom.bossBar.lastElementChild, `${Math.max(0, s.bossT).toFixed(1)}s`); }
+  dom.bossBar.classList.toggle('hidden', !e.boss || !!finisher);
+  if (e.boss && !finisher) { dom.bossBar.firstElementChild.style.width = `${(s.bossT / st.bossTime) * 100}%`; setText(dom.bossBar.lastElementChild, `${Math.max(0, s.bossT).toFixed(1)}s`); }
   dom.heroHp.style.width = `${Math.max(0, (s.hp / st.hp) * 100)}%`;
   setText(dom.heroHpTxt, `${fmt(Math.max(0, s.hp))} / ${fmt(st.hp)}`);
   dom.enemyHp.style.width = `${Math.max(0, (e.hp / e.maxHp) * 100)}%`;
@@ -867,7 +868,7 @@ function restart(data) {
 
 function offline(seconds) {
   const r = game.applyOffline(seconds);
-  if (r.shards <= 0 && !r.levels && !(r.field > 0)) return;
+  if (r.shards <= 0 && !r.levels && game.s.field < 1) return;
   // applyOffline has already credited combat. The field includes any unclaimed earlier harvest.
   const field = game.s.field, fullness = game.st.fieldCap ? field/game.st.fieldCap : 0;
   const crystals = Array.from({length: 8}, (_, i) =>
